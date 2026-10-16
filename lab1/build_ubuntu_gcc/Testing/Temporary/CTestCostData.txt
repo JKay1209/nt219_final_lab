@@ -1,0 +1,4 @@
+unit_tests 3 0.00236844
+cli_negative 4 0.0247147
+nist_kat 2 0.00343634
+---

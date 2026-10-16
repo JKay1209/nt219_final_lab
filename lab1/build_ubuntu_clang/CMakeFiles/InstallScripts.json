@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_clang/cmake_install.cmake",
+		"/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_clang/_deps/catch2-build/cmake_install.cmake",
+		"/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_clang/_deps/catch2-build/src/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

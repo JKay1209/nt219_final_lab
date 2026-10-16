@@ -1,0 +1,19 @@
+Start testing: Oct 14 22:33 +07
+----------------------------------------------------------
+3/3 Testing: cli_negative
+3/3 Test: cli_negative
+Command: "/usr/bin/cmake" "-DTOOL=/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc/aestool" "-DWORK=/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc/cli_neg" "-P" "/home/jiakie/NT219/crypto_all_labs/lab1/tests/cli_negative.cmake"
+Directory: /home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc
+"cli_negative" start time: Oct 14 22:33 +07
+Output:
+----------------------------------------------------------
+-- cli_negative: all checks OK
+<end of output>
+Test time =   0.10 sec
+----------------------------------------------------------
+Test Passed.
+"cli_negative" end time: Oct 14 22:33 +07
+"cli_negative" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Oct 14 22:33 +07
