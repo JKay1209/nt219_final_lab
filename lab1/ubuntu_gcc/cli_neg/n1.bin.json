@@ -3,6 +3,6 @@
   "mode": "gcm",
   "iv": "000000000000000000000001",
   "aad": "",
-  "tag": "773b57f5bd43babbbc28eca2e5959507",
+  "tag": "a6bff4df3987f1346e7dc96a76f8c082",
   "tag_len": "16"
 }
