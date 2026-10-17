@@ -5,7 +5,7 @@ if(NOT CRYPTOPP_ROOT_DIR)
     if(WIN32)
         set(CRYPTOPP_ROOT_DIR "D:/UIT/NT219/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
     else()
-        set(CRYPTOPP_ROOT_DIR "$ENV{HOME}/Desktop/nt219lib/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
+        set(CRYPTOPP_ROOT_DIR "$ENV{HOME}/NT219/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
     endif()
 endif()
 
