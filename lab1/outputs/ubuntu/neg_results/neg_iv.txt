@@ -1,2 +1,0 @@
-plaintext -> outputs/key_bin/out.txt
-outputs/key_bin/out.txt:  ¡Ë©&ûaïžRÝqãplaintext for negative testing

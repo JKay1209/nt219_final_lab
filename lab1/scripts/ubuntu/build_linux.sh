@@ -21,7 +21,7 @@
 set -euo pipefail
 
 # Resolve lab1 directory (where this script's parent's parent is)
-LAB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+LAB_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$LAB_DIR"
 
 COMPILER="gcc"
@@ -58,13 +58,13 @@ done
 # Compiler-specific setup
 case "$COMPILER" in
     gcc)
-        BUILD_DIR="build_ubuntu_gcc"
+        BUILD_DIR="ubuntu_gcc"
         CMAKE_CXX_COMPILER=""
         CRYPTOPP_COMPILER_SUBDIR="gcc"
         OPENSSL_COMPILER_SUBDIR="gcc"
         ;;
     clang)
-        BUILD_DIR="build_ubuntu_clang"
+        BUILD_DIR="ubuntu_clang"
         CMAKE_CXX_COMPILER="-DCMAKE_CXX_COMPILER=clang++"
         CRYPTOPP_COMPILER_SUBDIR="clang"
         OPENSSL_COMPILER_SUBDIR="clang"
@@ -138,7 +138,7 @@ fi
 
 # KAT
 echo "== 4/4 KAT (Known Answer Tests) =="
-EXE="$BUILD_DIR/aestool"
+EXE="$BUILD_DIR/aes_tool"
 if [[ ! -f "$EXE" ]]; then
     echo "[ERROR] Executable not found: $EXE"
     exit 1

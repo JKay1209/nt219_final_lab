@@ -1,10 +1,6 @@
 # FindCryptoPP.cmake - Cross-platform Crypto++ finder
 # Supports: Windows (MSVC, GCC/mingw64, Clang) and Linux (GCC, Clang)
 
-# --- Configuration hints ---
-# Windows: set CRYPTOPP_ROOT_DIR to D:/UIT/NT219/libs/cryptopp (or similar)
-# Linux:   set CRYPTOPP_ROOT_DIR to ~/Desktop/nt219lib/cryptopp (or similar)
-
 if(NOT CRYPTOPP_ROOT_DIR)
     if(WIN32)
         set(CRYPTOPP_ROOT_DIR "D:/UIT/NT219/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")

@@ -1,3 +1,0 @@
-/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc/_deps/catch2-subbuild/CMakeFiles/catch2-populate.dir
-/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc/_deps/catch2-subbuild/CMakeFiles/edit_cache.dir
-/home/jiakie/NT219/crypto_all_labs/lab1/build_ubuntu_gcc/_deps/catch2-subbuild/CMakeFiles/rebuild_cache.dir

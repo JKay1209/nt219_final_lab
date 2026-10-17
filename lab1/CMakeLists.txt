@@ -35,7 +35,7 @@ endif()
 
 # Build directory naming hint (for user reference)
 message(STATUS "Platform: ${PLATFORM_NAME}, Compiler: ${COMPILER_NAME}")
-message(STATUS "Suggested build dir: ${CMAKE_SOURCE_DIR}/build_${PLATFORM_NAME}_${COMPILER_NAME}/")
+message(STATUS "Suggested build dir: ${CMAKE_SOURCE_DIR}/${PLATFORM_NAME}_${COMPILER_NAME}/")
 
 # =============================================================================
 # Module Path (for FindCryptoPP.cmake)
@@ -86,22 +86,22 @@ endif()
 # Targets
 # =============================================================================
 
-# --- Static library: aescore ---
-add_library(aescore STATIC src/aescore.cpp)
-target_include_directories(aescore PUBLIC
+# --- Static library: aes_core ---
+add_library(aes_core STATIC src/aes_core.cpp)
+target_include_directories(aes_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
     $<INSTALL_INTERFACE:include>
 )
-target_link_libraries(aescore PUBLIC
+target_link_libraries(aes_core PUBLIC
     CryptoPP::CryptoPP
     OpenSSL::Crypto
     OpenSSL::SSL
     Threads::Threads
 )
 
-# --- Executable: aestool ---
-add_executable(aestool src/main.cpp)
-target_link_libraries(aestool PRIVATE aescore)
+# --- Executable: aes_tool ---
+add_executable(aes_tool src/main.cpp)
+target_link_libraries(aes_tool PRIVATE aes_core)
 
 # =============================================================================
 # Tests (Optional)
@@ -128,7 +128,7 @@ if(BUILD_TESTS)
     
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_core.cpp" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
         add_executable(test_core tests/test_core.cpp)
-        target_link_libraries(test_core PRIVATE aescore Catch2::Catch2WithMain)
+        target_link_libraries(test_core PRIVATE aes_core Catch2::Catch2WithMain)
         # Clang on Windows: __COUNTER__ is a Microsoft extension, disable C2y warning for tests
         if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
             target_compile_options(test_core PRIVATE -Wno-c2y-extensions)
@@ -138,16 +138,16 @@ if(BUILD_TESTS)
     
     # KAT test (if vectors exist) - skip on Windows Clang
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
-        add_test(NAME nist_kat COMMAND aestool --kat ${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json)
+        add_test(NAME nist_kat COMMAND aes_tool --kat ${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json)
     endif()
     
     # CLI negative tests (if script exists) - skip on Windows Clang
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_negative.cmake" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
         add_test(NAME cli_negative
             COMMAND ${CMAKE_COMMAND}
-                -DTOOL=$<TARGET_FILE:aestool>
+                -DTOOL=$<TARGET_FILE:aes_tool>
                 -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_neg
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_negative.cmake
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake
         )
     endif()
 endif()
@@ -155,7 +155,7 @@ endif()
 # =============================================================================
 # Installation (Optional)
 # =============================================================================
-install(TARGETS aescore aestool
+install(TARGETS aes_core aes_tool
     ARCHIVE DESTINATION lib
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin

@@ -1,0 +1,8 @@
+{
+  "alg": "AES-256-GCM",
+  "mode": "gcm",
+  "iv": "af45c1701ab96076e550829b",
+  "aad": "",
+  "tag": "a9675baf925c300bba40609ae9e68af1",
+  "tag_len": "16"
+}
