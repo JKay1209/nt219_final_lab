@@ -1,4 +1,4 @@
-// aeslib - Lab 1: AES symmetric encryption voi Crypto++
+// aestool - Lab 1: AES symmetric encryption voi Crypto++
 #include "aes_core.hpp"
 
 #include <algorithm>
@@ -49,18 +49,18 @@ static Args parseArgs(int argc, char** argv)
 static void usage() 
 {
     cout <<
-R"(aeslib - AES (Crypto++) Lab 1
+R"(aestool - AES (Crypto++) Lab 1
 
-  aeslib keygen  --bits 128|192|256 [--hex] --out key.bin
-  aeslib encrypt --mode ecb|cbc|ofb|cfb|ctr|xts|ccm|gcm (--in F | --text "..")
+  aestool keygen  --bits 128|192|256 [--hex] --out key.bin
+  aestool encrypt --mode ecb|cbc|ofb|cfb|ctr|xts|ccm|gcm (--in F | --text "..")
                   (--key F | --key-hex H) [--iv F|HEX | --nonce F|HEX] [--aead]
                   [--aad F | --aad-text S] [--tag-len 4|8|16 (ccm)] [--out F]
                   [--meta F.json] [--encode hex|base64|raw] [--allow-ecb]
                   [--nonce-db F]
-  aeslib decrypt --mode .. (--in F | --text ENCODED_CT) (--key..) [--iv ..]
+  aestool decrypt --mode .. (--in F | --text ENCODED_CT) (--key..) [--iv ..]
                   [--tag-hex H] [--aad..] [--meta F.json] [--out F]
-  aeslib --kat vectors.json        (hoac: aeslib kat --kat vectors.json)
-  aeslib bench   [--runs 30] [--out bench.csv] [--quick]
+  aestool --kat vectors.json        (hoac: aestool kat --kat vectors.json)
+  aestool bench   [--runs 30] [--out bench.csv] [--quick]
 Exit code: 0 ok, 1 input error, 2 decrypt/auth failure, 3 KAT failure
 )";
 }
@@ -175,7 +175,7 @@ static int cmdEncrypt(const Args& a)
     if (!ivLenOk(o.mode, o.iv.size())) throw Error("invalid IV/nonce length for mode " + o.mode);
 
     // Nonce-reuse protection
-    const string db = a.get("nonce-db", ".aeslib_nonces");
+    const string db = a.get("nonce-db", ".aestool_nonces");
     if (nonceUsed(db, o)) throw Error("REJECTED: this (key, nonce) pair was already used (nonce reuse is catastrophic)");
 
     Cipher r = encrypt(o, pt);
@@ -305,6 +305,16 @@ static int cmdBench(const Args& a) {
     vector<size_t> sizes = {1 << 10, 4 << 10, 16 << 10, 256 << 10, 1 << 20, 8 << 20};
     vector<string> modes = {"ecb", "cbc", "cfb", "ofb", "ctr", "xts", "ccm", "gcm"};
 
+    // --- BỐ SỔ XỬ LÝ THAM SỐ --in ---
+    string filePt = "";
+    bool hasIn = a.has("in");
+    if (hasIn) {
+        filePt = readFile(a.get("in")); // Đọc nội dung file payload vào bộ nhớ
+        if (filePt.size() < 16)
+            throw Error("input file size must be >= 16 bytes");
+        sizes = {filePt.size()}; // Cố định size theo kích thước file đọc được
+    }
+
     if (a.has("mode")) 
     {
         string m = a.get("mode");
@@ -350,11 +360,16 @@ static int cmdBench(const Args& a) {
         o.iv = randomBytes(defaultIvLen(m));
         if (m == "ccm") o.tagLen = 16;
 
-        string pt(sz, '\0');
-        {
+        // --- LẤY DỮ LIỆU PLAINTEXT (Từ file --in hoặc tự sinh nếu không có) ---
+        string pt;
+        if (hasIn) {
+            pt = filePt;
+        } else {
+            pt.resize(sz);
             string tmp = randomBytes(1024);
             for (size_t i = 0; i < sz; ++i) pt[i] = tmp[i % 1024];
         }
+        
         Cipher ref = encrypt(o, pt);
 
         // Một thao tác đúng như lúc đo (dùng chung cho warm-up và đo)

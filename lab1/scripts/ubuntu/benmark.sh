@@ -1,9 +1,12 @@
 #!/bin/bash
 
+PAYLOAD_DIR="payloads"
+mkdir -p "$PAYLOAD_DIR"
+
 # Tạo các file payload dữ liệu ngẫu nhiên
 for size in 1 4 16 256 1024 8192;
 do
-    dd if=/dev/urandom of=payload_${size}KB.bin bs=1K count=$size 2>/dev/null
+    dd if=/dev/urandom of="$PAYLOAD_DIR/payload_${size}KB.bin" bs=1K count=$size 2>/dev/null
 done
 
 COMPILER=${1: gcc} # default compiler is gcc, can be changed to clang
@@ -34,7 +37,9 @@ do
     bytes="${SIZE[$sz]}"
     runs="${RUNS[$sz]}"
 
-    echo "---> Đang chạy Benchmark cho kích thước: ${sz} KB (${bytes} bytes, ${runs} runs)..."
+    echo "-------------------------------------------------------"
+    echo " Size: ${sz}KB | Bytes: $bytes | Runs: $runs"
+    echo "-------------------------------------------------------"
 
     # Vòng lặp trong: Duyệt qua tất cả các MODE cho kích thước hiện tại
     for mode in $MODES; 
@@ -44,13 +49,15 @@ do
             extra="--allow-ecb" 
         fi
 
-        echo "     + Mode: $mode"
+        echo "-------------------------------------------------------"
+        echo " Mode: $mode"
+        echo "-------------------------------------------------------"
 
         # Chạy aes_tool cho mode và size tương ứng
         ./ubuntu_${COMPILER}/aes_tool bench \
             --mode "$mode" \
             --key "$KEY" \
-            --size "$bytes" \
+            --in "$PAYLOAD_DIR/payload_${sz}KB.bin" \
             --runs "$runs" \
             --out "$TEMP_DIR/${sz}KB_${mode}.csv" \
             $extra
