@@ -63,7 +63,7 @@ if(CMAKE_INSTALL_COMPONENT STREQUAL "Unspecified" OR NOT CMAKE_INSTALL_COMPONENT
      NOT IS_SYMLINK "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/aes_tool")
     file(RPATH_CHANGE
          FILE "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/aes_tool"
-         OLD_RPATH "/home/jiakie/NT219/cryptopp/clang/lib:/home/jiakie/NT219/openssl/clang/lib64:"
+         OLD_RPATH "/home/jiakie/NT219/libs/cryptopp/clang/lib:/home/jiakie/NT219/libs/openssl/clang/lib64:"
          NEW_RPATH "")
     if(CMAKE_INSTALL_DO_STRIP)
       execute_process(COMMAND "/usr/bin/strip" "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/aes_tool")

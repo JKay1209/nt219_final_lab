@@ -429,7 +429,7 @@ CMAKE_TAPI:FILEPATH=CMAKE_TAPI-NOTFOUND
 CMAKE_VERBOSE_MAKEFILE:BOOL=FALSE
 
 //No help, variable specified on the command line.
-CRYPTOPP_ROOT_DIR:UNINITIALIZED=/home/jiakie/NT219/cryptopp
+CRYPTOPP_ROOT_DIR:UNINITIALIZED=/home/jiakie/NT219/libs/cryptopp
 
 //Dependencies for the target
 Catch2WithMain_LIB_DEPENDS:STATIC=general;Catch2;
@@ -444,10 +444,10 @@ Catch2_IS_TOP_LEVEL:STATIC=OFF
 Catch2_SOURCE_DIR:STATIC=/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/_deps/catch2-src
 
 //Path to a file.
-CryptoPP_INCLUDE_DIR:PATH=/home/jiakie/NT219/cryptopp/include
+CryptoPP_INCLUDE_DIR:PATH=/home/jiakie/NT219/libs/cryptopp/include
 
 //Path to a library.
-CryptoPP_LIBRARY:FILEPATH=/home/jiakie/NT219/cryptopp/gcc/lib/libcryptopp.so
+CryptoPP_LIBRARY:FILEPATH=/home/jiakie/NT219/libs/cryptopp/gcc/lib/libcryptopp.so
 
 //Directory under which to collect all populated content
 FETCHCONTENT_BASE_DIR:PATH=/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/_deps
@@ -473,16 +473,16 @@ FETCHCONTENT_UPDATES_DISCONNECTED_CATCH2:BOOL=OFF
 GIT_EXECUTABLE:FILEPATH=/usr/bin/git
 
 //Path to a library.
-OPENSSL_CRYPTO_LIBRARY:FILEPATH=/home/jiakie/NT219/openssl/gcc/lib64/libcrypto.so
+OPENSSL_CRYPTO_LIBRARY:FILEPATH=/home/jiakie/NT219/libs/openssl/gcc/lib64/libcrypto.so
 
 //Path to a file.
-OPENSSL_INCLUDE_DIR:PATH=/home/jiakie/NT219/openssl/gcc/include
+OPENSSL_INCLUDE_DIR:PATH=/home/jiakie/NT219/libs/openssl/gcc/include
 
 //OpenSSL root dir
-OPENSSL_ROOT_DIR:PATH=/home/jiakie/NT219/openssl/gcc
+OPENSSL_ROOT_DIR:PATH=/home/jiakie/NT219/libs/openssl/gcc
 
 //Path to a library.
-OPENSSL_SSL_LIBRARY:FILEPATH=/home/jiakie/NT219/openssl/gcc/lib64/libssl.so
+OPENSSL_SSL_LIBRARY:FILEPATH=/home/jiakie/NT219/libs/openssl/gcc/lib64/libssl.so
 
 //Arguments to supply to pkg-config
 PKG_CONFIG_ARGN:STRING=
@@ -782,9 +782,9 @@ CryptoPP_INCLUDE_DIR-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: CryptoPP_LIBRARY
 CryptoPP_LIBRARY-ADVANCED:INTERNAL=1
 //Details about finding CryptoPP
-FIND_PACKAGE_MESSAGE_DETAILS_CryptoPP:INTERNAL=[/home/jiakie/NT219/cryptopp/gcc/lib/libcryptopp.so][/home/jiakie/NT219/cryptopp/include][v()]
+FIND_PACKAGE_MESSAGE_DETAILS_CryptoPP:INTERNAL=[/home/jiakie/NT219/libs/cryptopp/gcc/lib/libcryptopp.so][/home/jiakie/NT219/libs/cryptopp/include][v()]
 //Details about finding OpenSSL
-FIND_PACKAGE_MESSAGE_DETAILS_OpenSSL:INTERNAL=[/home/jiakie/NT219/openssl/gcc/lib64/libcrypto.so][/home/jiakie/NT219/openssl/gcc/include][ ][v4.0.2()]
+FIND_PACKAGE_MESSAGE_DETAILS_OpenSSL:INTERNAL=[/home/jiakie/NT219/libs/openssl/gcc/lib64/libcrypto.so][/home/jiakie/NT219/libs/openssl/gcc/include][ ][v4.0.2()]
 //Details about finding Threads
 FIND_PACKAGE_MESSAGE_DETAILS_Threads:INTERNAL=[TRUE][v()]
 //ADVANCED property for variable: GIT_EXECUTABLE

@@ -1,13 +1,13 @@
-Start testing: Oct 17 11:19 +07
+Start testing: Oct 17 12:09 +07
 ----------------------------------------------------------
 1/3 Testing: unit_tests
 1/3 Test: unit_tests
 Command: "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/test_core"
 Directory: /home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc
-"unit_tests" start time: Oct 17 11:19 +07
+"unit_tests" start time: Oct 17 12:09 +07
 Output:
 ----------------------------------------------------------
-Randomness seeded to: 460587816
+Randomness seeded to: 3712807089
 ===============================================================================
 All tests passed (41 assertions in 9 test cases)
 
@@ -15,7 +15,7 @@ All tests passed (41 assertions in 9 test cases)
 Test time =   0.00 sec
 ----------------------------------------------------------
 Test Passed.
-"unit_tests" end time: Oct 17 11:19 +07
+"unit_tests" end time: Oct 17 12:09 +07
 "unit_tests" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -23,7 +23,7 @@ Test Passed.
 2/3 Test: nist_kat
 Command: "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/aes_tool" "--kat" "/home/jiakie/NT219/crypto_all_labs/lab1/kat/vectors.json"
 Directory: /home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc
-"nist_kat" start time: Oct 17 11:19 +07
+"nist_kat" start time: Oct 17 12:09 +07
 Output:
 ----------------------------------------------------------
 [PASS] SP800-38A F.1.1 ECB-AES128 (4 blocks)
@@ -40,7 +40,7 @@ Output:
 Test time =   0.00 sec
 ----------------------------------------------------------
 Test Passed.
-"nist_kat" end time: Oct 17 11:19 +07
+"nist_kat" end time: Oct 17 12:09 +07
 "nist_kat" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -48,7 +48,7 @@ Test Passed.
 3/3 Test: cli_negative
 Command: "/usr/bin/cmake" "-DTOOL=/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/aes_tool" "-DWORK=/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc/cli_neg" "-P" "/home/jiakie/NT219/crypto_all_labs/lab1/tests/cli_neg.cmake"
 Directory: /home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_gcc
-"cli_negative" start time: Oct 17 11:19 +07
+"cli_negative" start time: Oct 17 12:09 +07
 Output:
 ----------------------------------------------------------
 -- cli_negative: all checks OK
@@ -56,8 +56,8 @@ Output:
 Test time =   0.05 sec
 ----------------------------------------------------------
 Test Passed.
-"cli_negative" end time: Oct 17 11:19 +07
+"cli_negative" end time: Oct 17 12:09 +07
 "cli_negative" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Oct 17 11:19 +07
+End testing: Oct 17 12:09 +07

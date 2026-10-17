@@ -53,7 +53,7 @@ build CMakeFiles/aes_core.dir/src/aes_core.cpp.o: CXX_COMPILER__aes_core_unscann
   CONFIG = Release
   DEP_FILE = CMakeFiles/aes_core.dir/src/aes_core.cpp.o.d
   FLAGS = -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror
-  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include
+  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include
   OBJECT_DIR = CMakeFiles/aes_core.dir
   OBJECT_FILE_DIR = CMakeFiles/aes_core.dir/src
   TARGET_COMPILE_PDB = CMakeFiles/aes_core.dir/aes_core.pdb
@@ -92,7 +92,7 @@ build CMakeFiles/aes_tool.dir/src/main.cpp.o: CXX_COMPILER__aes_tool_unscanned_R
   CONFIG = Release
   DEP_FILE = CMakeFiles/aes_tool.dir/src/main.cpp.o.d
   FLAGS = -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror
-  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include
+  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include
   OBJECT_DIR = CMakeFiles/aes_tool.dir
   OBJECT_FILE_DIR = CMakeFiles/aes_tool.dir/src
   TARGET_COMPILE_PDB = CMakeFiles/aes_tool.dir/
@@ -107,12 +107,12 @@ build CMakeFiles/aes_tool.dir/src/main.cpp.o: CXX_COMPILER__aes_tool_unscanned_R
 #############################################
 # Link the executable aes_tool
 
-build aes_tool: CXX_EXECUTABLE_LINKER__aes_tool_Release CMakeFiles/aes_tool.dir/src/main.cpp.o | libaes_core.a /home/jiakie/NT219/cryptopp/clang/lib/libcryptopp.so /home/jiakie/NT219/openssl/clang/lib64/libssl.so /home/jiakie/NT219/openssl/clang/lib64/libcrypto.so || libaes_core.a
+build aes_tool: CXX_EXECUTABLE_LINKER__aes_tool_Release CMakeFiles/aes_tool.dir/src/main.cpp.o | libaes_core.a /home/jiakie/NT219/libs/cryptopp/clang/lib/libcryptopp.so /home/jiakie/NT219/libs/openssl/clang/lib64/libssl.so /home/jiakie/NT219/libs/openssl/clang/lib64/libcrypto.so || libaes_core.a
   CONFIG = Release
   DEP_FILE = CMakeFiles/aes_tool.dir/link.d
   FLAGS = -O3 -DNDEBUG
   LINK_FLAGS = -Xlinker --dependency-file=CMakeFiles/aes_tool.dir/link.d
-  LINK_LIBRARIES = -Wl,-rpath,/home/jiakie/NT219/cryptopp/clang/lib:/home/jiakie/NT219/openssl/clang/lib64:  libaes_core.a  /home/jiakie/NT219/cryptopp/clang/lib/libcryptopp.so  /home/jiakie/NT219/openssl/clang/lib64/libssl.so  /home/jiakie/NT219/openssl/clang/lib64/libcrypto.so
+  LINK_LIBRARIES = -Wl,-rpath,/home/jiakie/NT219/libs/cryptopp/clang/lib:/home/jiakie/NT219/libs/openssl/clang/lib64:  libaes_core.a  /home/jiakie/NT219/libs/cryptopp/clang/lib/libcryptopp.so  /home/jiakie/NT219/libs/openssl/clang/lib64/libssl.so  /home/jiakie/NT219/libs/openssl/clang/lib64/libcrypto.so
   OBJECT_DIR = CMakeFiles/aes_tool.dir
   POST_BUILD = :
   PRE_LINK = :
@@ -134,7 +134,7 @@ build CMakeFiles/test_core.dir/tests/test_core.cpp.o: CXX_COMPILER__test_core_un
   CONFIG = Release
   DEP_FILE = CMakeFiles/test_core.dir/tests/test_core.cpp.o.d
   FLAGS = -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -Wno-c2y-extensions
-  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-src/src/catch2/.. -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-build/generated-includes -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include
+  INCLUDES = -I/home/jiakie/NT219/crypto_all_labs/lab1/src -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-src/src/catch2/.. -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-build/generated-includes -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include
   OBJECT_DIR = CMakeFiles/test_core.dir
   OBJECT_FILE_DIR = CMakeFiles/test_core.dir/tests
   TARGET_COMPILE_PDB = CMakeFiles/test_core.dir/
@@ -149,12 +149,12 @@ build CMakeFiles/test_core.dir/tests/test_core.cpp.o: CXX_COMPILER__test_core_un
 #############################################
 # Link the executable test_core
 
-build test_core: CXX_EXECUTABLE_LINKER__test_core_Release CMakeFiles/test_core.dir/tests/test_core.cpp.o | libaes_core.a _deps/catch2-build/src/libCatch2Main.a /home/jiakie/NT219/cryptopp/clang/lib/libcryptopp.so /home/jiakie/NT219/openssl/clang/lib64/libssl.so /home/jiakie/NT219/openssl/clang/lib64/libcrypto.so _deps/catch2-build/src/libCatch2.a || _deps/catch2-build/src/libCatch2.a _deps/catch2-build/src/libCatch2Main.a libaes_core.a
+build test_core: CXX_EXECUTABLE_LINKER__test_core_Release CMakeFiles/test_core.dir/tests/test_core.cpp.o | libaes_core.a _deps/catch2-build/src/libCatch2Main.a /home/jiakie/NT219/libs/cryptopp/clang/lib/libcryptopp.so /home/jiakie/NT219/libs/openssl/clang/lib64/libssl.so /home/jiakie/NT219/libs/openssl/clang/lib64/libcrypto.so _deps/catch2-build/src/libCatch2.a || _deps/catch2-build/src/libCatch2.a _deps/catch2-build/src/libCatch2Main.a libaes_core.a
   CONFIG = Release
   DEP_FILE = CMakeFiles/test_core.dir/link.d
   FLAGS = -O3 -DNDEBUG
   LINK_FLAGS = -Xlinker --dependency-file=CMakeFiles/test_core.dir/link.d
-  LINK_LIBRARIES = -Wl,-rpath,/home/jiakie/NT219/cryptopp/clang/lib:/home/jiakie/NT219/openssl/clang/lib64  libaes_core.a  _deps/catch2-build/src/libCatch2Main.a  /home/jiakie/NT219/cryptopp/clang/lib/libcryptopp.so  /home/jiakie/NT219/openssl/clang/lib64/libssl.so  /home/jiakie/NT219/openssl/clang/lib64/libcrypto.so  _deps/catch2-build/src/libCatch2.a
+  LINK_LIBRARIES = -Wl,-rpath,/home/jiakie/NT219/libs/cryptopp/clang/lib:/home/jiakie/NT219/libs/openssl/clang/lib64  libaes_core.a  _deps/catch2-build/src/libCatch2Main.a  /home/jiakie/NT219/libs/cryptopp/clang/lib/libcryptopp.so  /home/jiakie/NT219/libs/openssl/clang/lib64/libssl.so  /home/jiakie/NT219/libs/openssl/clang/lib64/libcrypto.so  _deps/catch2-build/src/libCatch2.a
   OBJECT_DIR = CMakeFiles/test_core.dir
   POST_BUILD = :
   PRE_LINK = :

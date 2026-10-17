@@ -1,19 +1,19 @@
 [
 {
   "directory": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang",
-  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -o CMakeFiles/aes_core.dir/src/aes_core.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/src/aes_core.cpp",
+  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -o CMakeFiles/aes_core.dir/src/aes_core.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/src/aes_core.cpp",
   "file": "/home/jiakie/NT219/crypto_all_labs/lab1/src/aes_core.cpp",
   "output": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/CMakeFiles/aes_core.dir/src/aes_core.cpp.o"
 },
 {
   "directory": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang",
-  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -o CMakeFiles/aes_tool.dir/src/main.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/src/main.cpp",
+  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -o CMakeFiles/aes_tool.dir/src/main.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/src/main.cpp",
   "file": "/home/jiakie/NT219/crypto_all_labs/lab1/src/main.cpp",
   "output": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/CMakeFiles/aes_tool.dir/src/main.cpp.o"
 },
 {
   "directory": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang",
-  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-src/src/catch2/.. -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-build/generated-includes -isystem /home/jiakie/NT219/cryptopp/include -isystem /home/jiakie/NT219/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -Wno-c2y-extensions -o CMakeFiles/test_core.dir/tests/test_core.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/tests/test_core.cpp",
+  "command": "/usr/bin/clang++ -I/home/jiakie/NT219/crypto_all_labs/lab1/src -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-src/src/catch2/.. -I/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/_deps/catch2-build/generated-includes -isystem /home/jiakie/NT219/libs/cryptopp/include -isystem /home/jiakie/NT219/libs/openssl/clang/include -O3 -DNDEBUG -std=c++17 -Wall -Wextra -Wpedantic -Werror -Wno-c2y-extensions -o CMakeFiles/test_core.dir/tests/test_core.cpp.o -c /home/jiakie/NT219/crypto_all_labs/lab1/tests/test_core.cpp",
   "file": "/home/jiakie/NT219/crypto_all_labs/lab1/tests/test_core.cpp",
   "output": "/home/jiakie/NT219/crypto_all_labs/lab1/ubuntu_clang/CMakeFiles/test_core.dir/tests/test_core.cpp.o"
 },
