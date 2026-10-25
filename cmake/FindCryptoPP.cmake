@@ -3,7 +3,7 @@
 
 if(NOT CRYPTOPP_ROOT_DIR)
     if(WIN32)
-        set(CRYPTOPP_ROOT_DIR "D:/UIT/NT219/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
+        set(CRYPTOPP_ROOT_DIR "D:/UIT/NT219_MMH/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
     else()
         set(CRYPTOPP_ROOT_DIR "$ENV{HOME}/NT219/libs/cryptopp" CACHE PATH "Root directory of Crypto++ installation")
     endif()
@@ -11,17 +11,17 @@ endif()
 
 # Determine compiler-specific subdirectory
 if(MSVC)
-    set(CRYPTOPP_COMPILER_SUBDIR "library/msvc")
+    set(CRYPTOPP_COMPILER_SUBDIR "lib/msvc")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     if(WIN32)
-        set(CRYPTOPP_COMPILER_SUBDIR "library/clang")
+        set(CRYPTOPP_COMPILER_SUBDIR "lib/clang")
     else()
         set(CRYPTOPP_COMPILER_SUBDIR "clang")
     endif()
 else()
     # Default to GCC
     if(WIN32)
-        set(CRYPTOPP_COMPILER_SUBDIR "library/gcc")
+        set(CRYPTOPP_COMPILER_SUBDIR "lib/gcc")
     else()
         set(CRYPTOPP_COMPILER_SUBDIR "gcc")
     endif()
@@ -41,9 +41,9 @@ find_path(CryptoPP_INCLUDE_DIR
 
 # --- Find library ---
 # Library location varies by platform and compiler:
-# Windows MSVC:   ${CRYPTOPP_ROOT_DIR}/library/msvc/cryptlib.lib (or x64/Output/Release/cryptlib.lib)
-# Windows GCC:    ${CRYPTOPP_ROOT_DIR}/library/gcc/libcryptopp.a
-# Windows Clang:  ${CRYPTOPP_ROOT_DIR}/library/clang/libcryptopp.a
+# Windows MSVC:   ${CRYPTOPP_ROOT_DIR}/lib/msvc/cryptlib.lib (or x64/Output/Release/cryptlib.lib)
+# Windows GCC:    ${CRYPTOPP_ROOT_DIR}/lib/gcc/libcryptopp.a
+# Windows Clang:  ${CRYPTOPP_ROOT_DIR}/lib/clang/libcryptopp.a
 # Linux GCC:      ${CRYPTOPP_ROOT_DIR}/gcc/lib/libcryptopp.a
 # Linux Clang:    ${CRYPTOPP_ROOT_DIR}/clang/lib/libcryptopp.a
 
