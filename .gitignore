@@ -1,3 +1,2 @@
-lab1/ubuntu_clang/
-lab1/ubuntu_gcc/
 .vscode/
+build/

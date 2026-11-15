@@ -1,1 +1,0 @@
- libaes_core.a D:/UIT/NT219_MMH/libs/cryptopp/lib/clang/libcryptopp.a "D:/UIT/NT219_MMH/libs/openssl-4.0.2/clang/lib64/libssl.dll.a" "D:/UIT/NT219_MMH/libs/openssl-4.0.2/clang/lib64/libcrypto.dll.a" -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 

@@ -1,9 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"D:/UIT/NT219_MMH/nt219_lab/lab1/window_clang/cmake_install.cmake",
-		"D:/UIT/NT219_MMH/nt219_lab/lab1/window_clang/_deps/catch2-build/cmake_install.cmake",
-		"D:/UIT/NT219_MMH/nt219_lab/lab1/window_clang/_deps/catch2-build/src/cmake_install.cmake"
-	],
-	"Parallel" : false
-}

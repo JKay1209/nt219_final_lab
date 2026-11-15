@@ -1,2 +1,0 @@
-C:\msys64\mingw64\bin\ar.exe qc libaes_core.a CMakeFiles/aes_core.dir/src/aes_core.cpp.obj
-C:\msys64\mingw64\bin\ranlib.exe libaes_core.a
