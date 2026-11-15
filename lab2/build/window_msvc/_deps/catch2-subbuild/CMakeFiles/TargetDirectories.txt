@@ -1,3 +1,0 @@
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild/CMakeFiles/catch2-populate.dir
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild/CMakeFiles/ALL_BUILD.dir
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild/CMakeFiles/ZERO_CHECK.dir

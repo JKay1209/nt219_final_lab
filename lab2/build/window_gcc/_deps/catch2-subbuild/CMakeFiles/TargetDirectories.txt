@@ -1,3 +1,0 @@
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_gcc/_deps/catch2-subbuild/CMakeFiles/catch2-populate.dir
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_gcc/_deps/catch2-subbuild/CMakeFiles/edit_cache.dir
-D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_gcc/_deps/catch2-subbuild/CMakeFiles/rebuild_cache.dir
