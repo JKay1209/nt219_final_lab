@@ -8,7 +8,7 @@ static Opts mk(const std::string& mode) {
     o.iv = randomBytes(defaultIvLen(mode));
     return o;
 }
-static const std::string MSG = "Hello Crypto++ lab 1 - thong diep tieng Viet co dau: Xin chao!";
+static const std::string MSG = "Crypto++ lab 1 - test sample message: Hello world!!!";
 
 TEST_CASE("round trip all modes") {
     for (std::string m : {"ecb", "cbc", "ofb", "cfb", "ctr", "xts", "ccm", "gcm"}) {

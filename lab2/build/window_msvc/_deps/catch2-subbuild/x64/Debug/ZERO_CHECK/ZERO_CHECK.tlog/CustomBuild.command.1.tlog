@@ -1,0 +1,10 @@
+^D:\UIT\NT219_MMH\NT219_LAB\LAB2\BUILD\WINDOW_MSVC\_DEPS\CATCH2-SUBBUILD\CMAKEFILES\1B50E6517EBD62EF35F472FFCB0E7DBB\GENERATE.STAMP.RULE
+setlocal
+C:\msys64\mingw64\bin\cmake.exe -SD:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild -BD:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-subbuild/catch2-populate.slnx
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

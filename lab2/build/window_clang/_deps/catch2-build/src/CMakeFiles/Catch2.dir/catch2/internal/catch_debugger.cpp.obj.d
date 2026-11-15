@@ -1,0 +1,51 @@
+_deps/catch2-build/src/CMakeFiles/Catch2.dir/catch2/internal/catch_debugger.cpp.obj: \
+  D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-src/src/catch2/internal/catch_debugger.cpp \
+  D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-src/src/catch2/../catch2/internal/catch_debugger.hpp \
+  D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-src/src/catch2/../catch2/internal/catch_platform.hpp \
+  D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-src/src/catch2/../catch2/internal/catch_errno_guard.hpp \
+  D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-src/src/catch2/../catch2/internal/catch_stdstreams.hpp \
+  C:/msys64/mingw64/include/c++/16.2.0/iosfwd \
+  C:/msys64/mingw64/include/c++/16.2.0/bits/requires_hosted.h \
+  C:/msys64/mingw64/include/c++/16.2.0/x86_64-w64-mingw32/bits/c++config.h \
+  C:/msys64/mingw64/include/c++/16.2.0/x86_64-w64-mingw32/bits/os_defines.h \
+  C:/msys64/mingw64/include/c++/16.2.0/x86_64-w64-mingw32/bits/cpu_defines.h \
+  C:/msys64/mingw64/include/c++/16.2.0/pstl/pstl_config.h \
+  C:/msys64/mingw64/include/c++/16.2.0/bits/stringfwd.h \
+  C:/msys64/mingw64/include/c++/16.2.0/bits/memoryfwd.h \
+  C:/msys64/mingw64/include/c++/16.2.0/bits/version.h \
+  C:/msys64/mingw64/include/c++/16.2.0/bits/postypes.h \
+  C:/msys64/mingw64/include/c++/16.2.0/cwchar \
+  C:/msys64/mingw64/include/wchar.h C:/msys64/mingw64/include/corecrt.h \
+  C:/msys64/mingw64/include/_mingw.h \
+  C:/msys64/mingw64/include/_mingw_mac.h \
+  C:/msys64/mingw64/include/_mingw_secapi.h \
+  C:/msys64/mingw64/lib/clang/22/include/vadefs.h \
+  C:/msys64/mingw64/include/vadefs.h \
+  C:/msys64/mingw64/include/corecrt_wconio.h \
+  C:/msys64/mingw64/include/corecrt_stdio_config.h \
+  C:/msys64/mingw64/lib/clang/22/include/stddef.h \
+  C:/msys64/mingw64/include/stddef.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_header_macro.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_ptrdiff_t.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_size_t.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_wchar_t.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_null.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_nullptr_t.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_max_align_t.h \
+  C:/msys64/mingw64/lib/clang/22/include/__stddef_offsetof.h \
+  C:/msys64/mingw64/include/corecrt_wctype.h \
+  C:/msys64/mingw64/include/corecrt_wdirect.h \
+  C:/msys64/mingw64/include/corecrt_wio.h \
+  C:/msys64/mingw64/include/corecrt_wprocess.h \
+  C:/msys64/mingw64/include/corecrt_wstdio.h \
+  C:/msys64/mingw64/include/corecrt_wstdlib.h \
+  C:/msys64/mingw64/include/corecrt_wstring.h \
+  C:/msys64/mingw64/include/corecrt_wtime.h \
+  C:/msys64/mingw64/include/sys/stat.h \
+  C:/msys64/mingw64/include/crtdefs.h C:/msys64/mingw64/include/io.h \
+  C:/msys64/mingw64/include/string.h \
+  C:/msys64/mingw64/include/corecrt_memory.h \
+  C:/msys64/mingw64/include/_mingw_off_t.h \
+  C:/msys64/mingw64/include/sys/types.h \
+  C:/msys64/mingw64/include/_mingw_stat64.h \
+  C:/msys64/mingw64/include/_mingw_locale.h

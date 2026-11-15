@@ -1,90 +1,176 @@
-#include "AES.hpp" 
-#include <iostream>
-#include <string>
-#include <vector>
-#include <iomanip>
+#include "aes.hpp"
+#include "sp800_38a.hpp"
+#include "sp800_38c.hpp"
+#include "sp800_38d.hpp"
 
-#ifdef _WIN32
-#include <windows.h>
+#include <catch2/catch_test_macros.hpp>
+#include <fstream>
+#include <map>
+#include <regex>
+#include <sstream>
+#include <stdexcept>
+
+#ifndef KAT_FILE
+#define KAT_FILE "kat/vectors.json"   
 #endif
 
-std::vector<uint8_t> hex_to_bytes(const std::string& hex) {
-    std::vector<uint8_t> bytes;
-    for (size_t i = 0; i < hex.length(); i += 2) {
-        std::string byteString = hex.substr(i, 2);
-        uint8_t byte = static_cast<uint8_t>(std::stoi(byteString, nullptr, 16));
-        bytes.push_back(byte);
-    }
-    return bytes;
+using namespace aes_crypto;
+using namespace aes_crypto::aesmodes;
+using namespace std;
+
+// ------------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------------
+static Bytes fromHex(const string& h) {
+    if (h.size() % 2) throw invalid_argument("odd hex length");
+    Bytes out;
+    for (size_t i = 0; i < h.size(); i += 2)
+        out.push_back(static_cast<uint8_t>(stoi(h.substr(i, 2), nullptr, 16)));
+    return out;
 }
 
-void print_hex(const std::string& label, const std::vector<uint8_t>& data) {
-    std::cout << label << ": ";
-    for (auto c : data) {
-        std::cout << std::hex << std::setw(2) << std::setfill('0') << (int)c;
-    }
-    std::cout << std::dec << "\n";
-}
+static Bytes bytesOf(const string& s) { return Bytes(s.begin(), s.end()); }
+string MSG = "AES lab 2 - test sample message: Hello world!!!";
 
-void test_aes(const std::string& key_hex, const std::string& pt_hex, const std::string& ct_hex, int key_size) {
-    std::cout << "--- TEST CASE AES " << key_size << " ---\n";
-    std::vector<uint8_t> key = hex_to_bytes(key_hex);
-    std::vector<uint8_t> pt  = hex_to_bytes(pt_hex);
-    std::vector<uint8_t> expected_ct = hex_to_bytes(ct_hex);
-
-    try {
-        AES aes(key, key_size);
-
-        // 1. Test Mã hóa (Encryption)
-        std::vector<uint8_t> ciphertext = aes.encrypt(pt);
-        print_hex("Kết quả Encrypt ", ciphertext);
-        print_hex("NIST Ciphertext ", expected_ct);
-        
-        if (ciphertext == expected_ct) {
-            std::cout << "[PASS] Mã hóa chính xác!\n";
-        } else {
-            std::cout << "[FAIL] Mã hóa sai!\n";
+// Adapter AES (tự cài) -> giao diện BlockCipher của các mode
+class aesBC : public BlockCipher {
+    public:
+        explicit aesBC(const Bytes& key) : aes(key) {}
+        void encryptBlock(const uint8_t* in, uint8_t* out) {
+            Bytes o = aes.encrypt(Bytes(in, in + 16));
+            copy(o.begin(), o.end(), out);
         }
-
-        // 2. Test Giải mã (Decryption)
-        std::vector<uint8_t> decrypted = aes.decrypt(expected_ct);
-        print_hex("Kết quả Decrypt ", decrypted);
-        print_hex("NIST Plaintext  ", pt);
-
-        if (decrypted == pt) {
-            std::cout << "[PASS] Giải mã chính xác!\n\n";
-        } else {
-            std::cout << "[FAIL] Giải mã sai!\n\n";
+        void decryptBlock(const uint8_t* in, uint8_t* out) {
+            Bytes o = aes.decrypt(Bytes(in, in + 16));
+            copy(o.begin(), o.end(), out);
         }
+    private:
+        mutable aes_crypto::aes aes;
+};
 
-    } catch (const std::exception& e) {
-        std::cerr << "Lỗi: " << e.what() << "\n\n";
+static SP_800_38A mkA(const Bytes& key) { 
+    return SP_800_38A(key, make_unique<aesBC>(key)); 
+}
+static SP_800_38D mkD(const Bytes& key) { 
+    return SP_800_38D(key, make_unique<aesBC>(key)); 
+}
+
+// ------------------------------------------------------------------
+// Đọc kat/vectors.json
+// ------------------------------------------------------------------
+using Vec = map<string, string>;
+
+static vector<Vec> loadVectors(const string& path) {
+    ifstream f(path);
+    if (!f) throw runtime_error("cannot open " + path);
+    stringstream ss; ss << f.rdbuf();
+    const string txt = ss.str();
+
+    vector<Vec> out;
+    const regex kv("\"(\\w+)\"\\s*:\\s*\"([^\"]*)\"");
+    size_t pos = 0;
+    while ((pos = txt.find('{', pos)) != string::npos) {
+        size_t end = txt.find('}', pos);
+        if (end == string::npos) throw runtime_error("malformed JSON");
+        string obj = txt.substr(pos, end - pos);
+        Vec v;
+        for (sregex_iterator it(obj.begin(), obj.end(), kv), e; it != e; ++it)
+            v[(*it)[1]] = (*it)[2];
+        out.push_back(v);
+        pos = end + 1;
+    }
+    return out;
+}
+
+static void runVector(const Vec& v) {
+    auto g = [&](const char* k) { auto it = v.find(k); return it == v.end() ? string() : it->second; };
+    const string mode = g("mode");
+    const Bytes key = fromHex(g("key")), iv = fromHex(g("iv")), aad = fromHex(g("aad"));
+    const Bytes pt = fromHex(g("pt")), ct = fromHex(g("ct")), tag = fromHex(g("tag"));
+
+    if (mode == "aes") {
+        aes_crypto::aes a(key);
+        CHECK(a.encrypt(pt) == ct);
+        CHECK(a.decrypt(ct) == pt);
+    } 
+    else if (mode == "ecb") {
+        auto m = mkA(key);
+        CHECK(m.ecbEncrypt(pt, false) == ct);
+        CHECK(m.ecbDecrypt(ct, false) == pt);
+    } 
+    else if (mode == "cbc") {
+        auto m = mkA(key);
+        CHECK(m.cbcEncrypt(pt, iv, false, false) == ct);
+        CHECK(m.cbcDecrypt(ct, iv, false, false) == pt);
+    }
+    else if (mode == "cfb") {
+        const int seg = g("seg").empty() ? 128 : stoi(g("seg"));
+        auto m = mkA(key);
+        CHECK(m.cfbEncrypt(pt, iv, seg, false) == ct);
+        CHECK(m.cfbDecrypt(ct, iv, false, seg) == pt);
+    } 
+    else if (mode == "ofb") {
+        auto m = mkA(key);
+        CHECK(m.ofbEncrypt(pt, iv, false) == ct);
+        CHECK(m.ofbDecrypt(ct, iv, false) == pt);
+    } 
+    else if (mode == "ctr") {
+        auto m = mkA(key);
+        CHECK(m.ctrEncrypt(pt, iv, false) == ct);
+        CHECK(m.ctrDecrypt(ct, iv, false) == pt);
+    } 
+    else if (mode == "gcm") {
+        auto m = mkD(key);
+        Bytes expected = ct; expected.insert(expected.end(), tag.begin(), tag.end());
+        Bytes out = m.gcmEncrypt(pt, aad, iv, tag.size(), false);
+        CHECK(out == expected);
+        CHECK(m.gcmDecrypt(expected, aad, iv, false, 0, tag.size()) == pt);
+    } 
+    else if (mode == "ccm") {
+        SP_800_38C m(key);
+        Bytes expected = ct; expected.insert(expected.end(), tag.begin(), tag.end());
+        Bytes out = m.ccm_encrypt(pt, aad, iv, static_cast<int>(tag.size()), false);
+        CHECK(out == expected);
+        CHECK(m.ccm_decrypt(expected, aad, iv, false, iv.size(), static_cast<int>(tag.size())) == pt);
+    } 
+    else {
+        FAIL("unknown mode in vectors.json: " << mode);
     }
 }
 
-int main() {
-#ifdef _WIN32
-    SetConsoleOutputCP(CP_UTF8);
-#endif
+TEST_CASE("KAT: vectors.json (FIPS-197, SP800-38A/C/D)") {
+    auto vecs = loadVectors(KAT_FILE);
+    REQUIRE_FALSE(vecs.empty());
+    for (const auto& v : vecs) {
+        DYNAMIC_SECTION(v.at("name")) { runVector(v); }
+    }
+}
 
-    // AES 128 
-    std::string nist_key_128 = "2b7e151628aed2a6abf7158809cf4f3c";
-    std::string nist_pt_128  = "3243f6a8885a308d313198a2e0370734";
-    std::string nist_ct_128  = "3925841d02dc09fbdc118597196a0b32";
-    test_aes(nist_key_128, nist_pt_128, nist_ct_128, 128);
+// ------------------------------------------------------------------
+// Round-trip
+// ------------------------------------------------------------------
+TEST_CASE("AES core: round trip 128/192/256") {
+    for (size_t klen : {16u, 24u, 32u}) {
+        Bytes key = randomBytes(klen), blk = randomBytes(16);
+        aes_crypto::aes a(key);
+        REQUIRE(a.decrypt(a.encrypt(blk)) == blk);
+    }
+}
 
-    // AES 192 
-    std::string nist_key_192 = "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b";
-    std::string nist_pt_192  = "6bc1bee22e409f96e93d7e117393172a"; 
-    std::string nist_ct_192  = "bd334f1d6e45f25ff712a214571fa5cc"; 
-                                
-    test_aes(nist_key_192, nist_pt_192, nist_ct_192, 192);
+TEST_CASE("round trip all modes, all key sizes, partial final block") {
+    for (size_t klen : {16u, 24u, 32u}) {
+        Bytes key = randomBytes(klen);
+        Bytes pt = bytesOf(MSG);
+        auto a = mkA(key);
 
-    // AES 256 
-    std::string nist_key_256 = "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4";
-    std::string nist_pt_256  = "6bc1bee22e409f96e93d7e117393172a";
-    std::string nist_ct_256  = "f3eed1bdb5d2a03c064b5a7e3db181f8"; 
-    test_aes(nist_key_256, nist_pt_256, nist_ct_256, 256);
+        REQUIRE(a.ecbDecrypt(a.ecbEncrypt(pt)) == pt);
+        REQUIRE(a.cbcDecrypt(a.cbcEncrypt(pt)) == pt);
+        for (int seg : {8, 64, 128})
+            REQUIRE(a.cfbDecrypt(a.cfbEncrypt(pt, nullopt, seg), nullopt, true, seg) == pt);
+        REQUIRE(a.ofbDecrypt(a.ofbEncrypt(pt)) == pt);
+        REQUIRE(a.ctrDecrypt(a.ctrEncrypt(pt)) == pt);
 
-    return 0;
+        auto d = mkD(key);
+        REQUIRE(d.gcmDecrypt(d.gcmEncrypt(pt, Bytes{'h'})) == pt);   // thiếu AAD => fail, xem negative test
+    }
 }

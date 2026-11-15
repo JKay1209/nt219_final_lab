@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="18.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="D:\UIT\NT219_MMH\nt219_lab\lab2\build\window_msvc\_deps\catch2-src\src\catch2\internal\catch_main.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="D:\UIT\NT219_MMH\nt219_lab\lab2\build\window_msvc\_deps\catch2-src\src\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{6FD9FA95-318B-3E3D-87EC-A6C9AB6FFBCD}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

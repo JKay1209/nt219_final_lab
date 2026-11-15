@@ -57,8 +57,8 @@ namespace aes_crypto {
         {
             public:
                 virtual ~BlockCipher() = default;
-                virtual void encryptBlock(const uint8_t* in16, uint8_t* out16) const = 0;
-                virtual void decryptBlock(const uint8_t* in16, uint8_t* out16) const = 0;
+                virtual void encryptBlock(const uint8_t* in16, uint8_t* out16);
+                virtual void decryptBlock(const uint8_t* in16, uint8_t* out16);
         };
 
         Bytes randomBytes(size_t n);

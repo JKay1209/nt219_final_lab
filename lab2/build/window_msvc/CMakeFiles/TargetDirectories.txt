@@ -1,0 +1,8 @@
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/CMakeFiles/aes_modes.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/CMakeFiles/aes_tool.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/CMakeFiles/test_core.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/CMakeFiles/ALL_BUILD.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/CMakeFiles/ZERO_CHECK.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-build/CMakeFiles/ALL_BUILD.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-build/src/CMakeFiles/Catch2.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_msvc/_deps/catch2-build/src/CMakeFiles/Catch2WithMain.dir

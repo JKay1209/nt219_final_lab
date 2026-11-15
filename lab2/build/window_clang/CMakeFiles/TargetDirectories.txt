@@ -1,0 +1,11 @@
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/CMakeFiles/aes_modes.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/CMakeFiles/aes_tool.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/CMakeFiles/test_core.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/CMakeFiles/edit_cache.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/CMakeFiles/rebuild_cache.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/CMakeFiles/edit_cache.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/CMakeFiles/rebuild_cache.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/src/CMakeFiles/Catch2.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/src/CMakeFiles/Catch2WithMain.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/src/CMakeFiles/edit_cache.dir
+D:/UIT/NT219_MMH/nt219_lab/lab2/build/window_clang/_deps/catch2-build/src/CMakeFiles/rebuild_cache.dir
