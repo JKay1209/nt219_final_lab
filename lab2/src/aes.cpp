@@ -1,46 +1,49 @@
 #include "aes.hpp"
 #include <stdexcept>
+#include <random>
 #include <string>
+#include <sstream>   
+#include <iomanip>   
+using namespace std;
 
-AES::AES(const std::vector<uint8_t>& key, int key_length) 
-{
+aes_crypto::aes::aes(const vector<uint8_t>& key, int key_length) {
     this->key = key;
     if (key_length == 0)
         key_length = static_cast<int>(this->key.size() * 8);
 
-    const std::size_t expected_key_length = get_valid_key_length(key_length);
+    const size_t expected_key_length = get_valid_key_length(key_length);
     if (this->key.size() != expected_key_length) 
     {
-        throw std::invalid_argument("AES key length mismatch.");
+        throw invalid_argument("aes key length mismatch.");
     }
 
     this->key_length = key_length;
     this->round_keys = key_expansion(this->key, this->key_length);
 }
 
-int AES::get_valid_key_length(int bits) 
+int aes_crypto::aes::get_valid_key_length(int bits) 
 {
     switch (bits) 
     {
         case 128: return 16;
         case 192: return 24;
         case 256: return 32;
-        default: throw std::invalid_argument("Invalid AES key length.");
+        default: throw invalid_argument("Invalid aes key length.");
     }
 }
 
-int AES::get_num_rounds(int bits) 
+int aes_crypto::aes::get_num_rounds(int bits) 
 {
     switch (bits) 
     {
         case 128: return 10;
         case 192: return 12;
         case 256: return 14;
-        default: throw std::invalid_argument("Invalid AES key length.");
+        default: throw invalid_argument("Invalid aes key length.");
     }
 }
 
-const uint8_t AES::S_BOX[256] = {
+const uint8_t aes_crypto::aes::S_BOX[256] = {
     0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
     0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
     0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
@@ -59,7 +62,7 @@ const uint8_t AES::S_BOX[256] = {
     0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16
 };
 
-const uint8_t AES::INV_S_BOX[256] = {
+const uint8_t aes_crypto::aes::INV_S_BOX[256] = {
     0x52, 0x09, 0x6a, 0xd5, 0x30, 0x36, 0xa5, 0x38, 0xbf, 0x40, 0xa3, 0x9e, 0x81, 0xf3, 0xd7, 0xfb,
     0x7c, 0xe3, 0x39, 0x82, 0x9b, 0x2f, 0xff, 0x87, 0x34, 0x8e, 0x43, 0x44, 0xc4, 0xde, 0xe9, 0xcb,
     0x54, 0x7b, 0x94, 0x32, 0xa6, 0xc2, 0x23, 0x3d, 0xee, 0x4c, 0x95, 0x0b, 0x42, 0xfa, 0xc3, 0x4e,
@@ -78,7 +81,7 @@ const uint8_t AES::INV_S_BOX[256] = {
     0x17, 0x2b, 0x04, 0x7e, 0xba, 0x77, 0xd6, 0x26, 0xe1, 0x69, 0x14, 0x63, 0x55, 0x21, 0x0c, 0x7d
 };
 
-const uint8_t AES::RCON[10][4] = 
+const uint8_t aes_crypto::aes::RCON[10][4] = 
 {
     {0x01, 0x00, 0x00, 0x00}, {0x02, 0x00, 0x00, 0x00}, {0x04, 0x00, 0x00, 0x00},
     {0x08, 0x00, 0x00, 0x00}, {0x10, 0x00, 0x00, 0x00}, {0x20, 0x00, 0x00, 0x00},
@@ -86,7 +89,7 @@ const uint8_t AES::RCON[10][4] =
     {0x36, 0x00, 0x00, 0x00}
 };
 
-void AES::sub_bytes(block& state) 
+void aes_crypto::aes::sub_bytes(block& state) 
 {
     for (int i = 0; i < 4; i++) 
     {
@@ -99,14 +102,14 @@ void AES::sub_bytes(block& state)
     }
 }
 
-void AES::shift_rows(block& state) 
+void aes_crypto::aes::shift_rows(block& state) 
 {
     state[1] = {state[1][1], state[1][2], state[1][3], state[1][0]};
     state[2] = {state[2][2], state[2][3], state[2][0], state[2][1]};
     state[3] = {state[3][3], state[3][0], state[3][1], state[3][2]};
 }
 
-void AES::mix_columns(block& state) 
+void aes_crypto::aes::mix_columns(block& state) 
 {
     for (int i = 0; i < 4; i++) 
     {
@@ -118,7 +121,7 @@ void AES::mix_columns(block& state)
     }
 }
 
-void AES::add_round_key(block& state, int round_num) 
+void aes_crypto::aes::add_round_key(block& state, int round_num) 
 {
     for (int i = 0; i < 4; i++) 
     {
@@ -127,7 +130,7 @@ void AES::add_round_key(block& state, int round_num)
     }
 }
 
-void AES::inv_sub_bytes(block& state) 
+void aes_crypto::aes::inv_sub_bytes(block& state) 
 {
     for (int i = 0; i < 4; i++) 
     {
@@ -140,14 +143,14 @@ void AES::inv_sub_bytes(block& state)
     }
 }
 
-void AES::inv_shift_rows(block& state) 
+void aes_crypto::aes::inv_shift_rows(block& state) 
 {
     state[1] = {state[1][3], state[1][0], state[1][1], state[1][2]};
     state[2] = {state[2][2], state[2][3], state[2][0], state[2][1]};
     state[3] = {state[3][1], state[3][2], state[3][3], state[3][0]};
 }
 
-void AES::inv_mix_columns(block& state) 
+void aes_crypto::aes::inv_mix_columns(block& state) 
 {
     for (int i = 0; i < 4; i++) 
     {
@@ -159,7 +162,7 @@ void AES::inv_mix_columns(block& state)
     }
 }
 
-uint8_t AES::gmul(uint8_t a, uint8_t b) 
+uint8_t aes_crypto::aes::gmul(uint8_t a, uint8_t b) 
 {
     uint8_t p = 0;
     for (int i = 0; i < 8; i++) 
@@ -175,20 +178,20 @@ uint8_t AES::gmul(uint8_t a, uint8_t b)
     return p;
 }
 
-AES::word AES::rot_word(const word& w) 
+aes_crypto::aes::word aes_crypto::aes::rot_word(const word& w) 
 {
     return word{w[1], w[2], w[3], w[0]};
 }
 
-AES::word AES::sub_word(const word& w) 
+aes_crypto::aes::word aes_crypto::aes::sub_word(const word& w) 
 {
     return word{S_BOX[w[0]], S_BOX[w[1]], S_BOX[w[2]], S_BOX[w[3]]};
 }
 
 
-std::vector<AES::word> AES::key_expansion_128(const std::vector<uint8_t>& k) 
+vector<aes_crypto::aes::word> aes_crypto::aes::key_expansion_128(const vector<uint8_t>& k) 
 {
-    std::vector<word> rks;
+    vector<word> rks;
     for (int i = 0; i < 16; i += 4)
         rks.push_back(word{k[i], k[i + 1], k[i + 2], k[i + 3]});
 
@@ -209,9 +212,9 @@ std::vector<AES::word> AES::key_expansion_128(const std::vector<uint8_t>& k)
     return rks;
 }
 
-std::vector<AES::word> AES::key_expansion_192(const std::vector<uint8_t>& k) 
+vector<aes_crypto::aes::word> aes_crypto::aes::key_expansion_192(const vector<uint8_t>& k) 
 {
-    std::vector<word> rks;
+    vector<word> rks;
     for (int i = 0; i < 24; i += 4)
         rks.push_back(word{k[i], k[i + 1], k[i + 2], k[i + 3]});
 
@@ -232,9 +235,9 @@ std::vector<AES::word> AES::key_expansion_192(const std::vector<uint8_t>& k)
     return rks;
 }
 
-std::vector<AES::word> AES::key_expansion_256(const std::vector<uint8_t>& k) 
+vector<aes_crypto::aes::word> aes_crypto::aes::key_expansion_256(const vector<uint8_t>& k) 
 {
-    std::vector<word> rks;
+    vector<word> rks;
     for (int i = 0; i < 32; i += 4)
         rks.push_back(word{k[i], k[i + 1], k[i + 2], k[i + 3]});
 
@@ -258,18 +261,18 @@ std::vector<AES::word> AES::key_expansion_256(const std::vector<uint8_t>& k)
     return rks;
 }
 
-std::vector<AES::word> AES::key_expansion(const std::vector<uint8_t>& k, int length) 
+vector<aes_crypto::aes::word> aes_crypto::aes::key_expansion(const vector<uint8_t>& k, int length) 
 {
     if (length == 128) return key_expansion_128(k);
     if (length == 192) return key_expansion_192(k);
     if (length == 256) return key_expansion_256(k);
-    throw std::invalid_argument("Unsupported key length");
+    throw invalid_argument("Unsupported key length");
 }
 
-AES::block AES::_bytes_to_state(const std::vector<uint8_t>& data) 
+aes_crypto::aes::block aes_crypto::aes::_bytes_to_state(const vector<uint8_t>& data) 
 {
     if (data.size() != 16) 
-        throw std::invalid_argument("AES block must be exactly 16 bytes.");
+        throw invalid_argument("aes block must be exactly 16 bytes.");
     
     block state;
     for (int row = 0; row < 4; ++row) 
@@ -280,9 +283,9 @@ AES::block AES::_bytes_to_state(const std::vector<uint8_t>& data)
     return state;
 }
 
-std::vector<uint8_t> AES::_state_to_bytes(const block& state) 
+vector<uint8_t> aes_crypto::aes::_state_to_bytes(const block& state) 
 {
-    std::vector<uint8_t> data(16);
+    vector<uint8_t> data(16);
     for (int col = 0; col < 4; ++col) 
     {
         for (int row = 0; row < 4; ++row)
@@ -291,7 +294,7 @@ std::vector<uint8_t> AES::_state_to_bytes(const block& state)
     return data;
 }
 
-std::vector<uint8_t> AES::encrypt(const std::vector<uint8_t>& data) 
+vector<uint8_t> aes_crypto::aes::encrypt(const vector<uint8_t>& data) 
 {
     block state = _bytes_to_state(data);
     int num_rounds = get_num_rounds(this->key_length);
@@ -313,7 +316,7 @@ std::vector<uint8_t> AES::encrypt(const std::vector<uint8_t>& data)
     return _state_to_bytes(state);
 }
 
-std::vector<uint8_t> AES::decrypt(const std::vector<uint8_t>& ciphertext) 
+vector<uint8_t> aes_crypto::aes::decrypt(const vector<uint8_t>& ciphertext) 
 {
     block state = _bytes_to_state(ciphertext);
     int num_rounds = get_num_rounds(this->key_length);
@@ -333,4 +336,46 @@ std::vector<uint8_t> AES::decrypt(const std::vector<uint8_t>& ciphertext)
     add_round_key(state, 0);
 
     return _state_to_bytes(state);
+}
+
+aes_crypto::aesmodes::Bytes aes_crypto::aesmodes::randomBytes(size_t n) {
+    random_device rd;
+    aes_crypto::aesmodes::Bytes out(n);
+    for (auto& b : out)
+        b = static_cast<uint8_t>(rd() & 0xFF);
+    return out;
+}
+
+string aes_crypto::aesmodes::toHex(const Bytes& b) {
+    ostringstream os;
+    for (auto v : b)
+        os << hex << setw(2) << setfill('0') << static_cast<int>(v);
+    return os.str();
+}
+
+bool aes_crypto::aesmodes::isValidUtf8(const Bytes& s) {
+    size_t i = 0, n = s.size();
+    while (i < n)
+    {
+        uint8_t c = s[i];
+        size_t len;
+        uint32_t cp;
+        if (c < 0x80) { ++i; continue; }
+        else if ((c & 0xE0) == 0xC0) { len = 2; cp = c & 0x1F; }
+        else if ((c & 0xF0) == 0xE0) { len = 3; cp = c & 0x0F; }
+        else if ((c & 0xF8) == 0xF0) { len = 4; cp = c & 0x07; }
+        else return false;
+        if (i + len > n) return false;
+        for (size_t k = 1; k < len; ++k)
+        {
+            if ((s[i + k] & 0xC0) != 0x80) return false;
+            cp = (cp << 6) | (s[i + k] & 0x3F);
+        }
+        if ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) ||
+            (len == 4 && cp < 0x10000) || cp > 0x10FFFF ||
+            (cp >= 0xD800 && cp <= 0xDFFF))
+            return false;
+        i += len;
+    }
+    return true;
 }
