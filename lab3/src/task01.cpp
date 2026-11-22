@@ -1,105 +1,232 @@
 #include <openssl/bn.h>
-#include <openssl/crypto.h>
+#include <openssl/err.h>
+
 #include <iostream>
+#include <limits>
 #include <string>
+
 using namespace std;
 
-int main() {
-    BN_CTX* ctx = BN_CTX_new();
-    BIGNUM* a = BN_new();
-    BIGNUM* b = BN_new();
-    BIGNUM* m = BN_new();
-    BIGNUM* r = BN_new();
+// ================== BIGNUM env ====================
+struct BnEnv {
+    BN_CTX* ctx;
+    BIGNUM *a, *b, *m, *r;
 
-    string str_a, str_b, str_m;
-
-    while (true) {
-        int mode;
-        cout << "================================================\n"
-                << "Chon mode (1-7):\n"
-                << " 1: (a + b) mod m\n"
-                << " 2: (a - b) mod m\n"
-                << " 3: (a * b) mod m\n"
-                << " 4: a^b mod m\n"
-                << " 5: a^-1 mod m\n"
-                << " 6: gcd(a, b)\n"
-                << " 7: Generate RSA prime p\n"
-                << " 0: Exit\n"
-                << "===============================================\n\n"
-                << "Mode: ";
-
-        cin >> mode;
-
-        switch (mode) {
-            case 0: break;
-
-            case 1: // (a + b) mod m
-            case 2: // (a - b) mod m
-            case 3: // (a * b) mod m
-            case 4: // a^b mod m
-                cout << "\nNhap a: ";
-                cin >> str_a;
-                cout << "\nNhap b: ";
-                cin >> str_b; 
-                cout << "\nNhap m: ";
-                cin >> str_m;
-                BN_dec2bn(&a, str_a.c_str());
-                BN_dec2bn(&b, str_b.c_str());
-                BN_dec2bn(&m, str_m.c_str());
-                
-                if (mode == 1) BN_mod_add(r, a, b, m, ctx);
-                else if (mode == 2) BN_mod_sub(r, a, b, m, ctx);
-                else if (mode == 3) BN_mod_mul(r, a, b, m, ctx);
-                else if (mode == 6) BN_mod_exp(r, a, b, m, ctx);
-                break;
-
-            case 5: // a^-1 mod m
-                cout << "Nhap a, m: ";
-                cin >> str_a >> str_m;
-                BN_dec2bn(&a, str_a.c_str());
-                BN_dec2bn(&m, str_m.c_str());
-                
-                // Hàm này trả về r và 1 nếu thành công, NULL nếu gcd(a, m) != 1
-                if (!BN_mod_inverse(r, a, m, ctx)) {
-                    cout << "Khong ton tai nghich dao module.\n";
-                    BN_zero(r);
-                }
-                break;
-            
-            case 6: // gcd(a, b)
-                cout << "Nhap a, b: ";
-                cin >> str_a >> str_b;
-                BN_dec2bn(&a, str_a.c_str());
-                BN_dec2bn(&b, str_b.c_str());
-                BN_gcd(r, a, b, ctx);
-                break;
-
-            case 7: { 
-                // Sinh số nguyên tố ngẫu nhiên 3072-bit, lưu thẳng vào r
-                BN_generate_prime_ex2(r, 3072, 0, nullptr, nullptr, nullptr, ctx);
-                break;
-            }
-
-            default:
-                cout << "Mode khong hop le!\n";
-        }
-
-        // In kết quả
-        if (mode >= 1 && mode <= 7) {
-            char* res = BN_bn2dec(r);
-            cout << "\nKet qua (decimal): " << res << "\n\n";
-            OPENSSL_free(res); 
-        }
-        else
-            break;
+    BnEnv() : ctx(BN_CTX_new()), a(BN_new()), b(BN_new()), m(BN_new()), r(BN_new()) {}
+    ~BnEnv() {
+        BN_free(a);
+        BN_free(b);
+        BN_free(m);
+        BN_free(r);
+        BN_CTX_free(ctx);
     }
 
-    // Dọn dẹp bộ nhớ
-    BN_free(a);
-    BN_free(b);
-    BN_free(m);
-    BN_free(r);
-    BN_CTX_free(ctx);
+    bool ok() { return ctx && a && b && m && r; }
+};
+
+// ================== Helpers ====================
+static void showMenu() {
+    cout << "================================================\n"
+         << "Select mode (1-7):\n"
+         << " 1: (a + b) mod m\n"
+         << " 2: (a - b) mod m\n"
+         << " 3: (a * b) mod m\n"
+         << " 4: a^b mod m\n"
+         << " 5: a^-1 mod m\n"
+         << " 6: gcd(a, b)\n"
+         << " 7: Generate RSA prime number\n"
+         << " 0: Exit\n"
+         << "===============================================\n\n"
+         << "Mode: ";
+}
+
+// Đọc mode: EOF -> 0 (thoát), nhập sai -> -1
+static int readMode() {
+    int mode;
+    if (!(cin >> mode)) {
+        if (cin.eof()) 
+            return 0;
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return -1;
+    }
+    return mode;
+}
+
+// Đọc một số nguyên thập phân không âm 
+static bool readBN(const string& var, BIGNUM* out) {
+    string s;
+    cout << var;
+    if (!(cin >> s)) 
+        return false;
+
+    if (s.empty() || s.find_first_not_of("0123456789") != string::npos) {
+        cout << "Error: only none negative integer!\n";
+        return false;
+    }
+
+    int temp = BN_dec2bn(&out, s.c_str());
+    if (temp == 0 || s.size() > 10000 || static_cast<size_t>(temp) != s.size()) {
+        cout << "Error: cannot convert decimal into BIGNUM!\n";
+        return false;
+    }
+    return true;
+}
+
+static bool readArgs(BnEnv& e) {
+    return readBN("\nEnter a: ", e.a) 
+        && readBN("\nEnter b: ", e.b) 
+        && readBN("\nEnter m: ", e.m);
+}
+
+string parseHex(const BIGNUM* bn) {
+    char *str = BN_bn2hex(bn);
+    string res = str ? str : ""; 
+    OPENSSL_free(str);
+    return res;
+}
+
+string parseDec(const BIGNUM* bn) {
+    char *str = BN_bn2dec(bn);
+    string res = str ? str : "";
+    OPENSSL_free(str);
+    return res;
+}
+
+static void printResult(const BIGNUM* bn) {
+    string dec = parseDec(bn);
+    string hex = parseHex(bn);
+
+    if (dec.empty() || hex.empty()) {
+        cout << "Error: cannot print result!\n";
+        return;
+    }
+    cout << "\nResult (hex): " << hex;
+}
+
+static void errorMsg(const char* msg) {
+    cout << "Loi: " << msg << "\n\n";
+    ERR_clear_error();
+}
+
+// ================== Các chức năng ====================
+// mode 1-4: (a + b) mod m, (a - b) mod m, (a * b) mod m, a^b mod m
+static void modArith(BnEnv &e, const int &mode) {
+    if (!readArgs(e)) 
+        return;
+
+    if (BN_is_zero(e.m)) {
+        errorMsg("m must >= 1");
+        return;
+    }
+
+    int ok = 0;
+    switch (mode) {
+        case 1: 
+            cout << "\nMode: (a + b) mod m";
+            ok = BN_mod_add(e.r, e.a, e.b, e.m, e.ctx); break;
+        case 2: 
+            cout << "\nMode: (a - b) mod m";
+            ok = BN_mod_sub(e.r, e.a, e.b, e.m, e.ctx); break;
+        case 3: 
+            cout << "\nMode: (a * b) mod m";
+            ok = BN_mod_mul(e.r, e.a, e.b, e.m, e.ctx); break;
+        case 4: 
+            cout << "\nMode: a^b mod m";
+            ok = BN_mod_exp(e.r, e.a, e.b, e.m, e.ctx); 
+    }
+    if (!ok) {
+        errorMsg("FAIL");
+        return;
+    }
+    printResult(e.r);
+}
+// mode 5: a^-1 mod m
+static void modInverse(BnEnv& e) {
+    bool ok = true;
+
+    ok = readBN("Enter a: ", e.a);
+    ok = readBN("Enter m: ", e.m);
+
+    if (!ok) 
+        return;
+
+    if (BN_is_zero(e.m) || BN_is_one(e.m)) {
+        errorMsg("m must >= 2");
+        return;
+    }
+
+    // Trả về NULL nếu gcd(a, m) != 1
+    if (!BN_mod_inverse(e.r, e.a, e.m, e.ctx)) {
+        ERR_clear_error();
+        cout << "Inverse module does not exists.\n\n";
+        return;
+    }
+    cout << "\nMode: a^-1 mod m";
+    printResult(e.r);
+}
+
+// mode 6: gcd(a, b)
+static void gcdOp(BnEnv& e) {
+    bool ok = true;
+
+    ok = readBN("Enter a: ", e.a);
+    ok = readBN("Enter b: ", e.b);
+
+    if (!ok) 
+        return;
+
+    if (!BN_gcd(e.r, e.a, e.b, e.ctx)) {
+        errorMsg("Cannot calculate GCD");
+        return;
+    }
+
+    cout << "\nMode: gcd(a, b)";
+    printResult(e.r);
+}
+
+// mode 7: sinh số nguyên tố ngẫu nhiên len bit
+static void genPrime(BnEnv& e) {
+    int len = 0;
+    cout << "Enter bit length: ";
+    cin >> len;
+
+    if (!BN_generate_prime_ex2(e.r, len, 0, nullptr, nullptr, nullptr, e.ctx)) {
+        errorMsg("Cannot generate prime number");
+        return;
+    }
+
+    cout << "\nMode: Generate RSA prime number" << endl;
+    printResult(e.r);
+}
+
+// ================== Điều phối ====================
+// Trả về false -> exit
+static bool runMode(BnEnv& e, int mode) {
+    switch (mode) {
+        case 0: return false;
+        case 1:
+        case 2:
+        case 3:
+        case 4: modArith(e, mode); break;
+        case 5: modInverse(e); break;
+        case 6: gcdOp(e); break;
+        case 7: genPrime(e); break;
+        default: cout << "Invalid mode!\n\n";
+    }
+    return true;
+}
+
+int main() {
+    BnEnv env;
+    if (!env.ok()) {
+        cerr << "Cannot create BIGNUM/BN_CTX\n";
+        return 1;
+    }
+
+    do {
+        showMenu();
+    } while (runMode(env, readMode()));
 
     return 0;
 }
