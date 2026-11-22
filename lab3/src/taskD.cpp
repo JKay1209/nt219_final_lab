@@ -22,28 +22,17 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "helpers.hpp"
+
 using namespace std;
-
-using Bytes = vector<unsigned char>;
-using Key   = unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
-using Bio   = unique_ptr<BIO, decltype(&BIO_free_all)>;
-using PCtx  = unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
-using CCtx  = unique_ptr<EVP_CIPHER_CTX, decltype(&EVP_CIPHER_CTX_free)>;
-
-#define G(x) (x).get()
-
-// exit codes of the lab handout
-enum Status { ST_OK = 0, ST_USAGE = 1, ST_IO = 2, ST_FORMAT = 3, ST_CRYPTO = 4, ST_INTERNAL = 5 };
 
 static const unsigned char MAGIC[4] = {'L', '2', 'P', 'K'};
 static const uint64_t MAX_CT_LEN = 1ull << 30;     // 1 GiB
@@ -63,169 +52,6 @@ static void showMenu() {
          << " 0: Exit\n"
          << "===============================================\n\n"
          << "Mode: ";
-}
-
-static int readMode() {
-    int mode;
-    if (!(cin >> mode)) {
-        if (cin.eof())
-            return 0;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        return -1;
-    }
-    return mode;
-}
-
-static bool readInt(const char* msg, int& v) {
-    cout << msg;
-    if (cin >> v) return true;
-    cin.clear();
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    cout << "Invalid number!\n";
-    return false;
-}
-
-static bool readStr(const char* msg, string& s) {
-    cout << msg;
-    return static_cast<bool>(cin >> s);
-}
-
-// erase buffer when leaving scope
-struct Wipe {
-    Bytes& v;
-    ~Wipe() {
-        if (!v.empty())
-            OPENSSL_cleanse(v.data(), v.size());
-    }
-};
-
-// big-endian integer of n bytes
-static void put(Bytes& b, uint64_t v, int n) {
-    for (int i = n - 1; i >= 0; --i)
-        b.push_back(static_cast<unsigned char>((v >> (8 * i)) & 0xff));
-}
-
-static uint64_t get(const unsigned char* p, int n) {
-    uint64_t v = 0;
-    for (int i = 0; i < n; ++i)
-        v = (v << 8) | p[i];
-    return v;
-}
-
-static string toHex(const unsigned char* d, size_t n) {
-    static const char* h = "0123456789abcdef";
-    string s;
-    for (size_t i = 0; i < n; ++i) {
-        s += h[d[i] >> 4];
-        s += h[d[i] & 15];
-    }
-    return s;
-}
-
-static bool readFile(const string& path, Bytes& b) {
-    ifstream f(path, ios::binary);
-    if (!f)
-        return false;
-    b.assign((istreambuf_iterator<char>(f)), istreambuf_iterator<char>());
-    return true;
-}
-
-static bool writeFile(const string& path, const Bytes& b) {
-    ofstream f(path, ios::binary | ios::trunc);
-    if (!f)
-        return false;
-    f.write(reinterpret_cast<const char*>(b.data()), static_cast<streamsize>(b.size()));
-    return static_cast<bool>(f);
-}
-
-static bool fileExists(const string& p) {
-    error_code ec;
-    return filesystem::exists(p, ec);
-}
-
-static void removeFile(const string& p) {
-    error_code ec;
-    filesystem::remove(p, ec);
-}
-
-static Bytes randBytes(size_t n) {
-    Bytes b(n);
-    if (n > 0 && RAND_bytes(b.data(), static_cast<int>(n)) != 1)
-        b.clear();
-    return b;
-}
-
-// ============== Keys ===================
-static bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
-    Bio bio(BIO_new_file(path.c_str(), "wb"), BIO_free_all);
-    if (!bio) {
-        cerr << "Cannot save file: " << path << endl;
-        return false;
-    }
-    int ok;
-    if (isPrivate)
-        ok = pem ? PEM_write_bio_PKCS8PrivateKey(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr)
-                 : i2d_PKCS8PrivateKey_bio(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr);
-    else
-        ok = pem ? PEM_write_bio_PUBKEY(G(bio), key) : i2d_PUBKEY_bio(G(bio), key);
-    if (!ok) {
-        ERR_print_errors_fp(stderr);
-        return false;
-    }
-    return true;
-}
-
-static int noPassword(char*, int, int, void*) { return 0; }   // never ask for a password
-
-// load RSA key (PEM or DER, auto detected); public = SPKI, private = PKCS#8
-static Key loadKey(const string& path, bool isPrivate) {
-    Key key(nullptr, EVP_PKEY_free);
-    Bytes raw;
-    if (!readFile(path, raw) || raw.empty() || raw.size() > (1u << 20)) {
-        cerr << "Cannot read key file (missing, empty or too big): " << path << endl;
-        return key;
-    }
-    Wipe w{raw};
-
-    EVP_PKEY* k = nullptr;
-    string_view sv(reinterpret_cast<const char*>(raw.data()), raw.size());
-    if (sv.find("-----BEGIN") != string_view::npos) {
-        Bio bio(BIO_new_mem_buf(raw.data(), static_cast<int>(raw.size())), BIO_free_all);
-        if (bio)
-            k = isPrivate ? PEM_read_bio_PrivateKey(G(bio), nullptr, noPassword, nullptr)
-                          : PEM_read_bio_PUBKEY(G(bio), nullptr, nullptr, nullptr);
-    } else {
-        const unsigned char* p = raw.data();
-        if (isPrivate) {
-            PKCS8_PRIV_KEY_INFO* info = d2i_PKCS8_PRIV_KEY_INFO(nullptr, &p, static_cast<long>(raw.size()));
-            if (info) {
-                k = EVP_PKCS82PKEY(info);
-                PKCS8_PRIV_KEY_INFO_free(info);
-            }
-        } else {
-            k = d2i_PUBKEY(nullptr, &p, static_cast<long>(raw.size()));
-        }
-        if (k && p != raw.data() + raw.size()) {       // data after the DER object
-            EVP_PKEY_free(k);
-            k = nullptr;
-        }
-    }
-    if (!k) {
-        cerr << "Cannot parse key\n";
-        ERR_clear_error();
-        return key;
-    }
-    key.reset(k);
-
-    if (!EVP_PKEY_is_a(G(key), "RSA")) {
-        cerr << "This is NOT an RSA key\n";
-        key.reset();
-    } else if (EVP_PKEY_get_bits(G(key)) < 2048) {
-        cerr << "Key must be at least 2048 bits\n";
-        key.reset();
-    }
-    return key;
 }
 
 static size_t modulusBytes(EVP_PKEY* k) {
@@ -374,11 +200,11 @@ static int encryptCore(const string& pubPath, const string& inPath, const string
     Bytes H(MAGIC, MAGIC + 4);
     H.push_back(0x01);                         // version
     H.push_back(0x01);                         // mode
-    put(H, 0, 2);                              // reserved
-    put(H, k, 2);                              // klen
+    putBE(H, 0, 2);                              // reserved
+    putBE(H, k, 2);                              // klen
     H.insert(H.end(), W.begin(), W.end());
     H.insert(H.end(), N.begin(), N.end());
-    put(H, size, 8);                           // ct_len
+    putBE(H, size, 8);                           // ct_len
 
     ofstream out(partPath, ios::binary | ios::trunc);
     if (!out) {
@@ -454,7 +280,7 @@ static int decryptCore(const string& privPath, const string& inPath, const strin
         return badFormat("unsupported mode");
     if (h[6] != 0 || h[7] != 0)
         return badFormat("reserved bytes not zero");
-    const size_t klen = static_cast<size_t>(get(h + 8, 2));
+    const size_t klen = static_cast<size_t>(getBE(h + 8, 2));
     if (klen != k)
         return badFormat("klen does not match the private key size");
     if (fsize < 30 + klen + TAG_LEN)             // lengths are checked before allocating
@@ -464,7 +290,7 @@ static int decryptCore(const string& privPath, const string& inPath, const strin
     memcpy(H.data(), h, sizeof h);
     if (!in.read(reinterpret_cast<char*>(H.data() + 10), static_cast<streamsize>(H.size() - 10)))
         return ST_IO;
-    const uint64_t ctLen = get(H.data() + 10 + klen + NONCE_LEN, 8);
+    const uint64_t ctLen = getBE(H.data() + 10 + klen + NONCE_LEN, 8);
     if (ctLen > MAX_CT_LEN || fsize != 30 + klen + ctLen + TAG_LEN)
         return badFormat("package truncated or oversized");
 

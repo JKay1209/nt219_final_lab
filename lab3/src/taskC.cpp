@@ -17,28 +17,11 @@
 #include <string_view>
 #include <vector>
 
+#include "helpers.hpp"
+
 using namespace std;
 
-using Bytes = vector<unsigned char>;
-using Key   = unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
-using Bn    = unique_ptr<BIGNUM, decltype(&BN_clear_free)>;
-using Ctx   = unique_ptr<BN_CTX, decltype(&BN_CTX_free)>;
-using Bio   = unique_ptr<BIO, decltype(&BIO_free_all)>;
-using PCtx  = unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)>;
-
-#define G(x) (x).get()
-
-// Check OpenSSL call; on failure print error and return false from the calling function
-#define CHK(x)                                              \
-    do {                                                    \
-        if (!(x)) {                                         \
-            cerr << "OpenSSL error: " #x << endl;           \
-            ERR_print_errors_fp(stderr);                    \
-            return false;                                   \
-        }                                                   \
-    } while (0)
-
-static const size_t MAX_OS2IP_BYTES = 1024;   // limit for OS2IP input
+static const size_t MAX_OS2IP_BYTES = 1024;  
 static const size_t MAX_DEC_DIGITS  = 10000;
 
 // =============== Helpers ================
@@ -56,98 +39,8 @@ static void showMenu() {
          << "Mode: ";
 }
 
-static int readMode() {
-    int mode;
-    if (!(cin >> mode)) {
-        if (cin.eof())
-            return 0;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        return -1;
-    }
-    return mode;
-}
-
-static bool readInt(const char* msg, int& v) {
-    cout << msg;
-    if (cin >> v) return true;
-    cin.clear();
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    cout << "Invalid number!\n";
-    return false;
-}
-
-static bool readStr(const char* msg, string& s) {
-    cout << msg;
-    return static_cast<bool>(cin >> s);
-}
-
 static void banner() {
     cout << "\n=== EDUCATIONAL RSA ===\n";
-}
-
-static void printTest(const char* name, bool ok) {
-    cout << "[" << (ok ? "PASS" : "FAIL") << "] " << name << "\n";
-}
-
-Bn newBn() { return Bn(BN_new(), BN_clear_free); }
-
-string hexBytes(const unsigned char* d, size_t n) {
-    static const char* h = "0123456789abcdef";
-    string s;
-    for (size_t i = 0; i < n; ++i) {
-        s += h[d[i] >> 4];
-        s += h[d[i] & 15];
-    }
-    return s;
-}
-
-string toDec(const BIGNUM* x) {
-    char* s = BN_bn2dec(x);
-    string r = s ? s : "";
-    OPENSSL_free(s);
-    return r;
-}
-
-// "-" means empty string; otherwise even-length hex digits only
-static bool parseHex(const string& s, Bytes& out) {
-    out.clear();
-    if (s == "-")
-        return true;
-    if (s.size() % 2 != 0) {
-        cerr << "Error: odd-length hex string\n";
-        return false;
-    }
-    if (s.size() / 2 > MAX_OS2IP_BYTES) {
-        cerr << "Error: input longer than " << MAX_OS2IP_BYTES << " bytes\n";
-        return false;
-    }
-    for (char ch : s) {
-        if (!isxdigit(static_cast<unsigned char>(ch))) {
-            cerr << "Error: non-hex character\n";
-            return false;
-        }
-    }
-    for (size_t i = 0; i < s.size(); i += 2)
-        out.push_back(static_cast<unsigned char>(strtoul(s.substr(i, 2).c_str(), nullptr, 16)));
-    return true;
-}
-
-// non-negative decimal integer, digits only, consumed fully
-static bool parseDec(const string& s, Bn& out) {
-    if (s.empty() || s.size() > MAX_DEC_DIGITS || s.find_first_not_of("0123456789") != string::npos) {
-        cerr << "Error: only non-negative decimal integer (<= " << MAX_DEC_DIGITS << " digits)\n";
-        return false;
-    }
-    BIGNUM* raw = nullptr;
-    int used = BN_dec2bn(&raw, s.c_str());
-    if (used == 0 || static_cast<size_t>(used) != s.size()) {
-        BN_clear_free(raw);
-        cerr << "Error: cannot convert decimal into BIGNUM\n";
-        return false;
-    }
-    out.reset(raw);
-    return true;
 }
 
 // =============== OS2IP / I2OSP (RFC 8017) ================
@@ -233,12 +126,13 @@ static bool expRoundTrip(const EduKey& Key, BN_CTX* ctx) {
     Bytes rnd(32);
     CHK(RAND_bytes(rnd.data(), static_cast<int>(rnd.size())) == 1);
     rnd[0] = 0x00;
-    vecs.push_back(hexBytes(rnd.data(), rnd.size()));
+    vecs.push_back(toHex(rnd.data(), rnd.size()));
 
     bool all = true;
     for (const string& h : vecs) {
         Bytes X, X2;
-        if (!parseHex(h, X)) return false;
+        if (!parseStr2Hex(h, X)) 
+            return false;
         Bn m = os2ip(X), c = newBn(), m2 = newBn();
         bool ok = rawEncrypt(G(m), Key, ctx, c) && rawDecrypt(G(c), Key, ctx, m2) && i2osp(G(m2), X.size(), X2) && X2 == X;
         string label = "round trip X = " + (h.empty() ? string("(empty)") : h);
@@ -263,8 +157,8 @@ static bool expDeterminism(const EduKey& Key, BN_CTX* ctx) {
     CHK(BN_set_word(G(m), 123456789));
     CHK(rawEncrypt(G(m), Key, ctx, c1) && rawEncrypt(G(m), Key, ctx, c2));
     bool same = BN_cmp(G(c1), G(c2)) == 0;
-    cout << "   Enc(m) #1 = " << toDec(G(c1)) << endl
-         << "   Enc(m) #2 = " << toDec(G(c2)) << endl;
+    cout << "   Enc(m) #1 = " << parseDec(G(c1)) << endl
+         << "   Enc(m) #2 = " << parseDec(G(c2)) << endl;
     printTest("determinism: same plaintext -> same ciphertext", same);
     return same;
 }
@@ -279,7 +173,7 @@ static bool malleability(const EduKey& Key, BN_CTX* ctx, unsigned long a, unsign
     CHK(rawDecrypt(G(cf), Key, ctx, mf));                         // d used only to verify
     CHK(BN_mod_mul(G(expect), G(m1), G(m2), G(Key.n), ctx));
     bool ok = BN_cmp(G(mf), G(expect)) == 0;
-    cout << "   m1=" << a << " m2=" << b << " -> Dec(c1*c2) = " << toDec(G(mf)) << "\n";
+    cout << "   m1=" << a << " m2=" << b << " -> Dec(c1*c2) = " << parseDec(G(mf)) << "\n";
     printTest(name, ok);
     return ok;
 }
@@ -454,15 +348,15 @@ static bool oaepDemo(EVP_PKEY* pk, EVP_PKEY* sk) {
     CHK(RAND_bytes(msg.data(), static_cast<int>(msg.size())) == 1);
 
     cout << "Random message (" << msg.size() << " bytes) = " 
-         << hexBytes(msg.data(), msg.size()) << "\n\n";
+         << toHex(msg.data(), msg.size()) << "\n\n";
 
     // 1. randomized: same message twice -> different ciphertexts, both decrypt
     bool e1 = oaepEncrypt(pk, msg, c1) && oaepEncrypt(pk, msg, c2);
     bool diff = e1 && c1 != c2;
     bool dec = e1 && oaepDecrypt(sk, c1, d1) && oaepDecrypt(sk, c2, d2) && d1 == msg && d2 == msg;
     if (e1) {
-        cout << "   ct #1 = " << hexBytes(c1.data(), c1.size()) << "\n\n"
-             << "   ct #2 = " << hexBytes(c2.data(), c2.size()) << "\n\n";
+        cout << "   ct #1 = " << toHex(c1.data(), c1.size()) << "\n\n"
+             << "   ct #2 = " << toHex(c2.data(), c2.size()) << "\n\n";
     }
     printTest("same message twice -> different ciphertexts", diff);
     printTest("both ciphertexts decrypt to the message", dec);
@@ -501,10 +395,10 @@ static bool oaepDemo(EVP_PKEY* pk, EVP_PKEY* sk) {
 static void modeOs2ip() {
     string h;
     Bytes X;
-    if (!readStr("Hex string (- for empty): ", h) || !parseHex(h, X))
+    if (!readStr("Hex string (- for empty): ", h) || !parseStr2Hex(h, X))
         return;
     Bn x = os2ip(X);
-    cout << "\nOS2IP = " << toDec(G(x)) << endl;
+    cout << "\nOS2IP = " << parseDec(G(x)) << endl;
 }
 
 // mode 2: I2OSP
@@ -512,7 +406,7 @@ static void modeI2osp() {
     string s;
     int len;
     Bn x = newBn();
-    if (!readStr("Integer (decimal): ", s) || !parseDec(s, x) || !readInt("Length (bytes): ", len))
+    if (!readStr("Integer (decimal): ", s) || !readInt("Length (bytes): ", len))
         return;
     if (len < 0 || static_cast<size_t>(len) > MAX_OS2IP_BYTES) {
         cout << "Invalid length!\n";
@@ -522,7 +416,7 @@ static void modeI2osp() {
     if (!i2osp(G(x), static_cast<size_t>(len), out))
         cout << "\nerror: integer too large\n";
     else
-        cout << "\nI2OSP = " << hexBytes(out.data(), out.size()) << endl;
+        cout << "\nI2OSP = " << toHex(out.data(), out.size()) << endl;
 }
 
 // mode 3: C-T1..C-T7
@@ -536,12 +430,12 @@ static void modeTable() {
     cout << "\n============ OS2IP / I2OSP ================\n";
     for (const Case& c : cases) {
         Bytes in, out;
-        parseHex(c.hex[0] ? c.hex : "-", in);
+        parseStr2Hex(c.hex[0] ? c.hex : "-", in);
         Bn x = os2ip(in);
         bool fits = i2osp(G(x), c.width, out);
-        string got = hexBytes(out.data(), out.size());
+        string got = toHex(out.data(), out.size());
         printf(" X=%-8s OS2IP=%-6s I2OSP(.,%zu)=%s\n", c.hex[0] ? c.hex : "(empty)",
-               toDec(G(x)).c_str(), c.width, fits ? got.c_str() : "error: integer too large");
+               parseDec(G(x)).c_str(), c.width, fits ? got.c_str() : "error: integer too large");
         printTest(c.id, c.expect ? (fits && got == c.expect) : !fits);
     }
 
@@ -554,7 +448,7 @@ static void modeTable() {
     rnd[0] = 0x00;
     Bn x = os2ip(rnd);
     bool ok = i2osp(G(x), rnd.size(), back) && back == rnd;
-    cout << " X=" << hexBytes(rnd.data(), rnd.size()) << "\n";
+    cout << " X=" << toHex(rnd.data(), rnd.size()) << "\n";
     printTest("C-T7 (32 random bytes, first byte 00)", ok);
 }
 
@@ -571,8 +465,8 @@ static bool modeWorked() {
     Bn m = newBn(), c = newBn(), r = newBn();
     CHK(BN_set_word(G(m), 65));
     CHK(rawEncrypt(G(m), K, G(ctx), c) && rawDecrypt(G(c), K, G(ctx), r));
-    cout << "\nm = 65 -> c = " << toDec(G(c)) << " -> m' = " << toDec(G(r)) << "\n";
-    printTest("C-T8 (c = 2790, decrypts to 65)", toDec(G(c)) == "2790" && toDec(G(r)) == "65");
+    cout << "\nm = 65 -> c = " << parseDec(G(c)) << " -> m' = " << parseDec(G(r)) << "\n";
+    printTest("C-T8 (c = 2790, decrypts to 65)", parseDec(G(c)) == "2790" && parseDec(G(r)) == "65");
 
     // C-T9: m1 = 6, m2 = 7
     Bn m1 = newBn(), m2 = newBn(), c1 = newBn(), c2 = newBn(), cf = newBn(), mf = newBn(), e42 = newBn(), m42 = newBn();
@@ -580,12 +474,12 @@ static bool modeWorked() {
     CHK(rawEncrypt(G(m1), K, G(ctx), c1) && rawEncrypt(G(m2), K, G(ctx), c2));
     CHK(BN_mod_mul(G(cf), G(c1), G(c2), G(K.n), G(ctx)));
     CHK(rawEncrypt(G(m42), K, G(ctx), e42) && rawDecrypt(G(cf), K, G(ctx), mf));
-    cout << "\nc1 = " << toDec(G(c1)) << ", c2 = " << toDec(G(c2))
-         << ", c1*c2 mod n = " << toDec(G(cf)) << ", Enc(42) = " << toDec(G(e42))
-         << ", Dec(c1*c2) = " << toDec(G(mf)) << "\n";
+    cout << "\nc1 = " << parseDec(G(c1)) << ", c2 = " << parseDec(G(c2))
+         << ", c1*c2 mod n = " << parseDec(G(cf)) << ", Enc(42) = " << parseDec(G(e42))
+         << ", Dec(c1*c2) = " << parseDec(G(mf)) << "\n";
     printTest("C-T9 (c1=824, c2=2369, c1*c2=2557=Enc(42), decrypts to 42)",
-              toDec(G(c1)) == "824" && toDec(G(c2)) == "2369" && toDec(G(cf)) == "2557" &&
-              BN_cmp(G(cf), G(e42)) == 0 && toDec(G(mf)) == "42");
+              parseDec(G(c1)) == "824" && parseDec(G(c2)) == "2369" && parseDec(G(cf)) == "2557" &&
+              BN_cmp(G(cf), G(e42)) == 0 && parseDec(G(mf)) == "42");
     return true;
 }
 

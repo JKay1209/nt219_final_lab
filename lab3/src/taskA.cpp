@@ -5,6 +5,8 @@
 #include <limits>
 #include <string>
 
+#include "helpers.hpp"
+
 using namespace std;
 
 // ================== BIGNUM env ====================
@@ -40,73 +42,10 @@ static void showMenu() {
          << "Mode: ";
 }
 
-// Đọc mode: EOF -> 0 (thoát), nhập sai -> -1
-static int readMode() {
-    int mode;
-    if (!(cin >> mode)) {
-        if (cin.eof()) 
-            return 0;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        return -1;
-    }
-    return mode;
-}
-
-// Đọc một số nguyên thập phân không âm 
-static bool readBN(const string& var, BIGNUM* out) {
-    string s;
-    cout << var;
-    if (!(cin >> s)) 
-        return false;
-
-    if (s.empty() || s.find_first_not_of("0123456789") != string::npos) {
-        cout << "Error: only none negative integer!\n";
-        return false;
-    }
-
-    int temp = BN_dec2bn(&out, s.c_str());
-    if (temp == 0 || s.size() > 10000 || static_cast<size_t>(temp) != s.size()) {
-        cout << "Error: cannot convert decimal into BIGNUM!\n";
-        return false;
-    }
-    return true;
-}
-
 static bool readArgs(BnEnv& e) {
     return readBN("\nEnter a: ", e.a) 
         && readBN("\nEnter b: ", e.b) 
         && readBN("\nEnter m: ", e.m);
-}
-
-string parseHex(const BIGNUM* bn) {
-    char *str = BN_bn2hex(bn);
-    string res = str ? str : ""; 
-    OPENSSL_free(str);
-    return res;
-}
-
-string parseDec(const BIGNUM* bn) {
-    char *str = BN_bn2dec(bn);
-    string res = str ? str : "";
-    OPENSSL_free(str);
-    return res;
-}
-
-static void printResult(const BIGNUM* bn) {
-    string dec = parseDec(bn);
-    string hex = parseHex(bn);
-
-    if (dec.empty() || hex.empty()) {
-        cout << "Error: cannot print result!\n";
-        return;
-    }
-    cout << "\nResult (hex): " << hex;
-}
-
-static void errorMsg(const char* msg) {
-    cout << "Loi: " << msg << "\n\n";
-    ERR_clear_error();
 }
 
 // ================== Các chức năng ====================

@@ -15,25 +15,10 @@
 #include <string_view>    
 #include <vector>
 
+#include "helpers.hpp"
+#include "taskB.hpp"
+
 using namespace std;
-
-using Key = unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
-using Bn  = unique_ptr<BIGNUM, decltype(&BN_clear_free)>;
-using Ctx = unique_ptr<BN_CTX, decltype(&BN_CTX_free)>;
-using Bio = unique_ptr<BIO, decltype(&BIO_free_all)>;
-
-#define G(x) (x).get()
-
-// Check OpenSSL call; on failure print error and return false from the calling function
-#define CHK(x)                                              \
-    do {                                                    \
-        if (!(x)) {                                         \
-            cerr << "OpenSSL error: " #x << endl;           \
-            ERR_print_errors_fp(stderr);                    \
-            return false;                                   \
-        }                                                   \
-    } while (0)
-
 
 // =============== Helpers ================
 // show menu
@@ -48,87 +33,6 @@ static void showMenu() {
          << " 0: Exit\n"
          << "===============================================\n\n"
          << "Mode: ";
-}
-
-static int readMode() {
-    int mode;
-    if (!(cin >> mode)) {
-        if (cin.eof()) 
-            return 0;
-        cin.clear();
-        cin.ignore(numeric_limits<streamsize>::max(), '\n');
-        return -1;
-    }
-    return mode;
-}
-
-static bool readInt(const char* msg, int& v) {
-    cout << msg;
-    if (cin >> v) return true;
-    cin.clear();
-    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-    cout << "Invalid number!\n";
-    return false;
-}
-
-static bool readStr(const char* msg, string& s) {
-    cout << msg;
-    return static_cast<bool>(cin >> s);   
-}
-
-// convert BIGNUM into hex 
-string parseHex(const BIGNUM* bn) {
-    char *str = BN_bn2hex(bn);
-    string res = str ? str : ""; 
-    res = "0x" + res;
-    OPENSSL_free(str);
-    return res;
-}
-
-// print BIGNUM in hex and dec
-void printResult(const BIGNUM* bn) {
-    string hex = parseHex(bn);
-
-    if (hex.empty()) {
-        cout << "Error: cannot print result!\n";
-        return;
-    }
-    cout << "\nResult (hex): " << hex;
-}
-
-// delete buffer
-struct Wipe {
-    vector<unsigned char>& v;
-    ~Wipe() { 
-        if (!v.empty())
-            OPENSSL_cleanse(v.data(), v.size()); 
-    }
-};
-
-void printTest(const char* name, bool ok) { 
-    cout << "[" << (ok ? "PASS" : "FAIL") << "] " << name << "\n"; 
-}
-
-// print file .der 
-void printHex(const vector<unsigned char>& v) {
-    static const char* H = "0123456789ABCDEF";
-    for (size_t i = 0; i < v.size(); ++i) {
-        cout << H[v[i] >> 4] << H[v[i] & 15] << " ";
-        if ((i + 1) % 16 == 0 || i + 1 == v.size())
-            cout << "\n";
-    }
-}
-
-Bn newBn() { return Bn(BN_new(), BN_clear_free); }
-
-string hexBytes(const unsigned char* d, size_t n) {
-    static const char* h = "0123456789abcdef";
-    string s;
-    for (size_t i = 0; i < n; ++i) { 
-        s += h[d[i] >> 4]; 
-        s += h[d[i] & 15]; 
-    }
-    return s;
 }
 
 // gcd(e, x-1) == 1 ?
@@ -418,7 +322,7 @@ string keyId(EVP_PKEY* key) {
     unsigned char md[EVP_MAX_MD_SIZE];
     unsigned int mdLen = 0;
     if (!EVP_Digest(buf.data(), buf.size(), md, &mdLen, EVP_sha256(), nullptr)) return "";
-    return hexBytes(md, mdLen);
+    return toHex(md, mdLen);
 }
 
 // get key info
@@ -525,13 +429,8 @@ bool hexDump(const string& path) {
         der = raw;
     }
 
-    static const char* H = "0123456789ABCDEF";
     cout << "DER length: " << der.size() << " bytes\n";
-    for (size_t i = 0; i < der.size(); ++i) {
-        cout << H[der[i] >> 4] << H[der[i] & 15];
-        if ((i + 1) % 16 == 0 || i + 1 == der.size())
-            cout << "\n";
-    }
+    printHex(der);
     return true;
 }
 
