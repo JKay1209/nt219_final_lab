@@ -233,30 +233,44 @@ static size_t modulusBytes(EVP_PKEY* k) {
 }
 
 // mode 1: writes private/public .pem/.der into the current directory
-static bool genKeyFiles(int bits) {
+static bool genKeyFiles(int bits, const string& dir) {
     if (bits != 2048 && bits != 3072 && bits != 4096) {
         cerr << "Bits must be 2048, 3072 or 4096\n";
         return false;
     }
+
+    // dir empty -> current directory; the directory is created if it does not exist
+    error_code ec;
+    filesystem::path base = dir.empty() ? filesystem::current_path(ec) : filesystem::path(dir);
+    filesystem::create_directories(base, ec);
+    if (ec) {
+        cerr << "Cannot create directory: " << base.string() << endl;
+        return false;
+    }
+    base = filesystem::absolute(base, ec);
 
     Key key(EVP_RSA_gen(static_cast<unsigned int>(bits)), EVP_PKEY_free);
     if (!key) {
         ERR_print_errors_fp(stderr);
         return false;
     }
-    bool ok = saveKey("private.pem", G(key), true, true) && saveKey("private.der", G(key), true, false) &&
-              saveKey("public.pem", G(key), false, true) && saveKey("public.der", G(key), false, false);
+
+    string priPem = (base / "private.pem").string();
+    string priDer = (base / "private.der").string();
+    string pubPem = (base / "public.pem").string();
+    string pubDer = (base / "public.der").string();
+
+    bool ok = saveKey(priPem, G(key), true, true) && saveKey(priDer, G(key), true, false) &&
+              saveKey(pubPem, G(key), false, true) && saveKey(pubDer, G(key), false, false);
 
     // private key files: owner read/write only (POSIX)
-    error_code ec;
-    for (const char* f : {"private.pem", "private.der"})
+    for (const string& f : {priPem, priDer})
         filesystem::permissions(f, filesystem::perms::owner_read | filesystem::perms::owner_write,
                                 filesystem::perm_options::replace, ec);
     if (ok) {
-        filesystem::path dir = filesystem::current_path(ec);
-        cout << "-- Saved in: " << dir.string() << " --\n";
+        cout << "-- Saved in: " << base.string() << " --\n";
         for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
-            cout << "   " << (dir / f).string() << "\n";
+            cout << "   " << (base / f).string() << "\n";
     }
     return ok;
 }
@@ -509,9 +523,10 @@ static int decryptFile(const string& privPath, const string& inPath, const strin
 // mode 1
 static void modeGenKey() {
     int bits;
-    if (!readInt("Bits (2048/3072/4096): ", bits))
+    string dir;
+    if (!readInt("Bits (2048/3072/4096): ", bits) || !readStr("Output directory (. = current): ", dir))
         return;
-    genKeyFiles(bits);
+    genKeyFiles(bits, dir);
 }
 
 // mode 2: view a public or a private key.
