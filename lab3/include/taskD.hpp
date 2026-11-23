@@ -22,7 +22,6 @@
 #include <openssl/rsa.h>
 #include <openssl/x509.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -35,61 +34,63 @@
 
 using namespace std;
 
-static const unsigned char MAGIC[4] = {'L', '2', 'P', 'K'};
-static const uint64_t MAX_CT_LEN = 1ull << 30;     // 1 GiB
-static const size_t CHUNK = 64 * 1024;
-static const size_t KEY_LEN = 32, NONCE_LEN = 12, TAG_LEN = 16;
+namespace taskD {
+    static const unsigned char MAGIC[4] = {'L', '2', 'P', 'K'};
+    static const uint64_t MAX_CT_LEN = 1ull << 30;     // 1 GiB
+    static const size_t CHUNK = 64 * 1024;
+    static const size_t KEY_LEN = 32, NONCE_LEN = 12, TAG_LEN = 16;
 
-// =============== Helpers ================
-static void showMenu();
+    // =============== Helpers ================
+    void showMenu();
 
-static size_t modulusBytes(EVP_PKEY* k);
+    size_t modulusBytes(EVP_PKEY* k);
 
-// mode 1: writes private/public .pem/.der into the current directory
-static bool genKeyFiles(int bits, const string& dir);
+    // mode 1: writes private/public .pem/.der into the current directory
+    bool genKeyFiles(int bits, const string& dir);
 
-// ================= RSA-OAEP (SHA-256, MGF1-SHA-256) =================
-// enc = true: encrypt with public key, false: decrypt with private key
-static bool oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out);
+    // ================= RSA-OAEP (SHA-256, MGF1-SHA-256) =================
+    // enc = true: encrypt with public key, false: decrypt with private key
+    bool oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out);
 
-// ================= AES-256-GCM (streaming) =================
-// Processes len bytes from `in` to `out`, AAD = H.
-// enc: the tag is written to `tag`.  dec: the tag is read from `tag`; a wrong tag gives ST_CRYPTO.
-static int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
-               istream& in, uint64_t len, ostream& out, unsigned char* tag);
+    // ================= AES-256-GCM (streaming) =================
+    // Processes len bytes from `in` to `out`, AAD = H.
+    // enc: the tag is written to `tag`.  dec: the tag is read from `tag`; a wrong tag gives ST_CRYPTO.
+    int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
+                istream& in, uint64_t len, ostream& out, unsigned char* tag);
 
-// ================= Encrypt =================
-// writes the package to partPath
-static int encryptCore(const string& pubPath, const string& inPath, const string& partPath);
+    // ================= Encrypt =================
+    // writes the package to partPath
+    int encryptCore(const string& pubPath, const string& inPath, const string& partPath);
 
-static int encryptFile(const string& pubPath, const string& inPath, const string& outPath);
+    int encryptFile(const string& pubPath, const string& inPath, const string& outPath);
 
-// ================= Decrypt =================
-static int badFormat(const char* msg);
-// writes the plaintext to partPath (it must not be used before the tag is verified)
-static int decryptCore(const string& privPath, const string& inPath, const string& partPath);
+    // ================= Decrypt =================
+    int badFormat(const char* msg);
+    // writes the plaintext to partPath (it must not be used before the tag is verified)
+    int decryptCore(const string& privPath, const string& inPath, const string& partPath);
 
-static int decryptFile(const string& privPath, const string& inPath, const string& outPath);
+    int decryptFile(const string& privPath, const string& inPath, const string& outPath);
 
-// ================== Modes ==============
-// mode 1
-static void modeGenKey();
+    // ================== Modes ==============
+    // mode 1
+    void modeGenKey();
 
-// mode 2: view a public or a private key.
-// For a private key only public information is shown (private values are never printed).
-static void modeViewKey();
+    // mode 2: view a public or a private key.
+    // For a private key only public information is shown (private values are never printed).
+    void modeViewKey();
 
-// mode 3
-static void modeEncrypt();
+    // mode 3
+    void modeEncrypt();
 
-// mode 4
-static void modeDecrypt();
+    // mode 4
+    void modeDecrypt();
 
-// mode 5: corrupt a package for the negative tests (D-T4 .. D-T8)
-static void modeTamper();
+    // mode 5: corrupt a package for the negative tests (D-T4 .. D-T8)
+    void modeTamper();
 
-// ================= mode 6: self-test =================
-static void runSelfTest();
+    // ================= mode 6: self-test =================
+    void runSelfTest();
 
-// dispatcher
-static bool runMode(int mode);
+    // dispatcher
+    bool runMode(int mode);
+}

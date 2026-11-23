@@ -34,25 +34,18 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "helpers.hpp"
+#include "taskE.hpp"
 
 using namespace std;
 
-static const unsigned char MAGIC[4] = {'L', '2', 'P', 'K'};
-static const uint64_t MAX_CT_LEN = 1ull << 30;     // 1 GiB
-static const size_t CHUNK = 64 * 1024;
-static const size_t KEY_LEN = 32, NONCE_LEN = 12, TAG_LEN = 16, ID_LEN = 32;
-static const string LABEL = "LAB02-RSASVE-HKDF-SHA256-AES256GCM-v1";
-
 // =============== Helpers ================
-static void showMenu() {
+void taskE::showMenu() {
     cout << "\n================================================\n"
          << "Select mode (1-4):\n"
          << " 1: Generate RSA key files (PEM & DER)\n"
@@ -64,12 +57,12 @@ static void showMenu() {
          << "Mode: ";
 }
 
-static size_t modulusBytes(EVP_PKEY* k) {
+size_t taskE::modulusBytes(EVP_PKEY* k) {
     return static_cast<size_t>(EVP_PKEY_get_bits(k) + 7) / 8;
 }
 
 // mode 1: writes private/public .pem/.der into the current directory
-static bool genKeyFiles(int bits, const string& dir) {
+bool genKeyFiles(int bits, const string& dir) {
     if (bits != 2048 && bits != 3072 && bits != 4096) {
         cerr << "Bits must be 2048, 3072 or 4096\n";
         return false;
@@ -96,8 +89,10 @@ static bool genKeyFiles(int bits, const string& dir) {
     string pubPem = (base / "public.pem").string();
     string pubDer = (base / "public.der").string();
 
-    bool ok = saveKey(priPem, G(key), true, true) && saveKey(priDer, G(key), true, false) &&
-              saveKey(pubPem, G(key), false, true) && saveKey(pubDer, G(key), false, false);
+    bool ok = ::saveKey(priPem, G(key), true, true) && 
+              ::saveKey(priDer, G(key), true, false) &&
+              ::saveKey(pubPem, G(key), false, true) && 
+              ::saveKey(pubDer, G(key), false, false);
 
     // private key files: owner read/write only (POSIX)
     for (const string& f : {priPem, priDer})
@@ -112,7 +107,7 @@ static bool genKeyFiles(int bits, const string& dir) {
 }
 
 // keyID = SHA-256 of the SPKI DER encoding (empty on failure)
-static Bytes keyId(EVP_PKEY* key) {
+Bytes taskE::keyId(EVP_PKEY* key) {
     int len = i2d_PUBKEY(key, nullptr);
     if (len <= 0)
         return Bytes();
@@ -128,7 +123,7 @@ static Bytes keyId(EVP_PKEY* key) {
 }
 
 // ================= KEM: RSASVE through EVP =================
-static bool encapsulate(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
+bool taskE::encapsulate(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
     ct.clear();
     Z.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, pk, nullptr), EVP_PKEY_CTX_free);
@@ -152,7 +147,7 @@ static bool encapsulate(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
     return true;
 }
 
-static bool decapsulate(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
+bool taskE::decapsulate(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
     Z.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, sk, nullptr), EVP_PKEY_CTX_free);
     size_t zLen = 0;
@@ -173,7 +168,7 @@ static bool decapsulate(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
 }
 
 // ================= KEM: educational version with BIGNUM (only for the interop test) =================
-static Bn getBn(EVP_PKEY* k, const char* name) {
+Bn taskE::getBn(EVP_PKEY* k, const char* name) {
     BIGNUM* raw = nullptr;
     if (EVP_PKEY_get_bn_param(k, name, &raw) != 1) {
         ERR_clear_error();
@@ -183,13 +178,13 @@ static Bn getBn(EVP_PKEY* k, const char* name) {
 }
 
 // I2OSP with fixed width k
-static bool i2osp(const BIGNUM* x, size_t k, Bytes& out) {
+bool taskE::i2osp(const BIGNUM* x, size_t k, Bytes& out) {
     out.assign(k, 0);
     return BN_bn2binpad(x, out.data(), static_cast<int>(k)) == static_cast<int>(k);
 }
 
 // z random with 1 < z < n-1, Ckem = I2OSP(z^e mod n, k), Z = I2OSP(z, k)
-static bool eduEncaps(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
+bool taskE::eduEncaps(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
     Bn n = getBn(pk, OSSL_PKEY_PARAM_RSA_N), e = getBn(pk, OSSL_PKEY_PARAM_RSA_E);
     Bn z(BN_new(), BN_clear_free), c(BN_new(), BN_clear_free), lim(BN_new(), BN_clear_free);
     Ctx ctx(BN_CTX_new(), BN_CTX_free);
@@ -203,7 +198,7 @@ static bool eduEncaps(EVP_PKEY* pk, Bytes& ct, Bytes& Z) {
 }
 
 // z = c^d mod n
-static bool eduDecaps(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
+bool taskE::eduDecaps(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
     Bn n = getBn(sk, OSSL_PKEY_PARAM_RSA_N), d = getBn(sk, OSSL_PKEY_PARAM_RSA_D);
     Bn c(BN_bin2bn(ct.data(), static_cast<int>(ct.size()), nullptr), BN_clear_free);
     Bn z(BN_new(), BN_clear_free);
@@ -214,7 +209,7 @@ static bool eduDecaps(EVP_PKEY* sk, const Bytes& ct, Bytes& Z) {
 }
 
 // kem_ct must have k bytes and 0 < c < n (checked before any HKDF)
-static bool checkKemCt(EVP_PKEY* key, const Bytes& ct) {
+bool taskE::checkKemCt(EVP_PKEY* key, const Bytes& ct) {
     Bn n = getBn(key, OSSL_PKEY_PARAM_RSA_N);
     if (!n || ct.size() != modulusBytes(key))
         return false;
@@ -223,7 +218,7 @@ static bool checkKemCt(EVP_PKEY* key, const Bytes& ct) {
 }
 
 // ================= HKDF-SHA256 =================
-static bool hkdf(const Bytes& ikm, const Bytes& salt, const Bytes& info, Bytes& okm) {
+bool taskE::hkdf(const Bytes& ikm, const Bytes& salt, const Bytes& info, Bytes& okm) {
     unique_ptr<EVP_KDF, decltype(&EVP_KDF_free)> kdf(EVP_KDF_fetch(nullptr, "HKDF", nullptr), EVP_KDF_free);
     unique_ptr<EVP_KDF_CTX, decltype(&EVP_KDF_CTX_free)> c(kdf ? EVP_KDF_CTX_new(G(kdf)) : nullptr, EVP_KDF_CTX_free);
     if (!c)
@@ -243,7 +238,7 @@ static bool hkdf(const Bytes& ikm, const Bytes& salt, const Bytes& info, Bytes& 
 }
 
 // K = HKDF(Z, salt = empty, info = label || 0x00 || keyID || I2OSP(k,2) || Ckem, 32)
-static bool deriveAesKey(const Bytes& Z, const Bytes& id, const Bytes& kemCt, Bytes& K, const string& label = LABEL) {
+bool taskE::deriveAesKey(const Bytes& Z, const Bytes& id, const Bytes& kemCt, Bytes& K, const string& label = LABEL) {
     Bytes info(label.begin(), label.end());
     info.push_back(0x00);
     info.insert(info.end(), id.begin(), id.end());
@@ -256,7 +251,7 @@ static bool deriveAesKey(const Bytes& Z, const Bytes& id, const Bytes& kemCt, By
 // ================= AES-256-GCM (streaming) =================
 // Processes len bytes from `in` to `out`, AAD = H.
 // enc: the tag is written to `tag`.  dec: the tag is read from `tag`; a wrong tag gives ST_CRYPTO.
-static int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
+int taskE::gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
                istream& in, uint64_t len, ostream& out, unsigned char* tag) {
     CCtx c(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     int n = 0;
@@ -293,7 +288,7 @@ static int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes
 }
 
 // ================= KEM encrypt =================
-static int encryptCore(const string& pubPath, const string& inPath, const string& partPath) {
+int taskE::encryptCore(const string& pubPath, const string& inPath, const string& partPath) {
     Key pk = loadKey(pubPath, false);
     if (!pk)
         return ST_FORMAT;
@@ -346,7 +341,7 @@ static int encryptCore(const string& pubPath, const string& inPath, const string
     return out ? ST_OK : ST_IO;
 }
 
-static int kemEncrypt(const string& pubPath, const string& inPath, const string& outPath) {
+int taskE::kemEncrypt(const string& pubPath, const string& inPath, const string& outPath) {
     if (!fileExists(inPath) || !fileExists(pubPath)) {
         cerr << "Input file or key file not found\n";
         return ST_IO;
@@ -371,13 +366,13 @@ static int kemEncrypt(const string& pubPath, const string& inPath, const string&
 }
 
 // ================= KEM decrypt =================
-static int badFormat(const char* msg) {
+int taskE::badFormat(const char* msg) {
     cerr << "Format error: " << msg << endl;
     return ST_FORMAT;
 }
 
 // writes the plaintext to partPath (it must not be used before the tag is verified)
-static int decryptCore(const string& privPath, const string& inPath, const string& partPath) {
+int taskE::decryptCore(const string& privPath, const string& inPath, const string& partPath) {
     Key sk = loadKey(privPath, true);
     if (!sk)
         return ST_FORMAT;
@@ -448,7 +443,7 @@ static int decryptCore(const string& privPath, const string& inPath, const strin
     return out ? ST_OK : ST_IO;
 }
 
-static int kemDecrypt(const string& privPath, const string& inPath, const string& outPath) {
+int taskE::kemDecrypt(const string& privPath, const string& inPath, const string& outPath) {
     if (!fileExists(inPath) || !fileExists(privPath)) {
         cerr << "Input file or key file not found\n";
         return ST_IO;
@@ -477,7 +472,7 @@ static int kemDecrypt(const string& privPath, const string& inPath, const string
 
 // ================== Modes ==============
 // mode 1
-static void modeGenKey() {
+void taskE::modeGenKey() {
     int bits;
     string dir;
     if (!readInt("Bits (2048/3072/4096): ", bits) || !readStr("Output directory (. = current): ", dir))
@@ -486,7 +481,7 @@ static void modeGenKey() {
 }
 
 // mode 2
-static void modeEncrypt() {
+void taskE::modeEncrypt() {
     string pub, in, out;
     if (!readStr("Public key file (PEM/DER): ", pub) || !readStr("Input file: ", in) ||
         !readStr("Output package: ", out))
@@ -498,7 +493,7 @@ static void modeEncrypt() {
 }
 
 // mode 3
-static void modeDecrypt() {
+void taskE::modeDecrypt() {
     string priv, in, out;
     if (!readStr("Private key file (PEM/DER): ", priv) || !readStr("Input package: ", in) ||
         !readStr("Output file: ", out))
@@ -518,7 +513,7 @@ struct DirGuard {
     }
 };
 
-static void runSelfTest() {
+void taskE::runSelfTest() {
     error_code ec;
     string dir = (filesystem::temp_directory_path(ec) / "task05_selftest").string();
     filesystem::remove_all(dir, ec);
@@ -649,25 +644,4 @@ static void runSelfTest() {
     }
 
     cout << "\nSummary: " << pass << " passed, " << fail << " failed\n";
-}
-
-// dispatcher
-static bool runMode(int mode) {
-    switch (mode) {
-        case 0: return false;
-        case 1: modeGenKey();  break;
-        case 2: modeEncrypt(); break;
-        case 3: modeDecrypt(); break;
-        case 4: runSelfTest(); break;
-        default: cout << "Invalid mode!\n\n";
-    }
-    return true;
-}
-
-// ===================== main ===================
-int main() {
-    do {
-        showMenu();
-    } while (runMode(readMode()));
-    return 0;
 }

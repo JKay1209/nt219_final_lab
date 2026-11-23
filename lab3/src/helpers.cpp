@@ -114,7 +114,7 @@ bool parseStr2Dec(const string& s, Bn& out) {
     return true;
 }
 
-bool parseStr2Hex(const string& s, Bytes& out) {
+bool parseHex2Bytes(const string& s, Bytes& out) {
     out.clear();
     if (s == "-")
         return true;

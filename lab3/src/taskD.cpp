@@ -30,17 +30,12 @@
 #include <string_view>
 #include <vector>
 
-#include "helpers.hpp"
+#include "taskD.hpp"
 
 using namespace std;
 
-static const unsigned char MAGIC[4] = {'L', '2', 'P', 'K'};
-static const uint64_t MAX_CT_LEN = 1ull << 30;     // 1 GiB
-static const size_t CHUNK = 64 * 1024;
-static const size_t KEY_LEN = 32, NONCE_LEN = 12, TAG_LEN = 16;
-
 // =============== Helpers ================
-static void showMenu() {
+void taskD::showMenu() {
     cout << "\n================================================\n"
          << "Select mode (1-6):\n"
          << " 1: Generate RSA key files (PEM & DER)\n"
@@ -54,12 +49,12 @@ static void showMenu() {
          << "Mode: ";
 }
 
-static size_t modulusBytes(EVP_PKEY* k) {
+size_t taskD::modulusBytes(EVP_PKEY* k) {
     return static_cast<size_t>(EVP_PKEY_get_bits(k) + 7) / 8;
 }
 
 // mode 1: writes private/public .pem/.der into the current directory
-static bool genKeyFiles(int bits, const string& dir) {
+bool taskD::genKeyFiles(int bits, const string& dir) {
     if (bits != 2048 && bits != 3072 && bits != 4096) {
         cerr << "Bits must be 2048, 3072 or 4096\n";
         return false;
@@ -86,8 +81,10 @@ static bool genKeyFiles(int bits, const string& dir) {
     string pubPem = (base / "public.pem").string();
     string pubDer = (base / "public.der").string();
 
-    bool ok = saveKey(priPem, G(key), true, true) && saveKey(priDer, G(key), true, false) &&
-              saveKey(pubPem, G(key), false, true) && saveKey(pubDer, G(key), false, false);
+    bool ok = ::saveKey(priPem, G(key), true, true) && 
+              ::saveKey(priDer, G(key), true, false) &&
+              ::saveKey(pubPem, G(key), false, true) && 
+              ::saveKey(pubDer, G(key), false, false);
 
     // private key files: owner read/write only (POSIX)
     for (const string& f : {priPem, priDer})
@@ -103,7 +100,7 @@ static bool genKeyFiles(int bits, const string& dir) {
 
 // ================= RSA-OAEP (SHA-256, MGF1-SHA-256) =================
 // enc = true: encrypt with public key, false: decrypt with private key
-static bool oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out) {
+bool taskD::oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out) {
     out.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, key, nullptr), EVP_PKEY_CTX_free);
     size_t len = 0;
@@ -134,7 +131,7 @@ static bool oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out) {
 // ================= AES-256-GCM (streaming) =================
 // Processes len bytes from `in` to `out`, AAD = H.
 // enc: the tag is written to `tag`.  dec: the tag is read from `tag`; a wrong tag gives ST_CRYPTO.
-static int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
+int taskD::gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
                istream& in, uint64_t len, ostream& out, unsigned char* tag) {
     CCtx c(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
     int n = 0;
@@ -172,7 +169,7 @@ static int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes
 
 // ================= Encrypt =================
 // writes the package to partPath
-static int encryptCore(const string& pubPath, const string& inPath, const string& partPath) {
+int taskD::encryptCore(const string& pubPath, const string& inPath, const string& partPath) {
     Key pk = loadKey(pubPath, false);
     if (!pk)
         return ST_FORMAT;
@@ -222,7 +219,7 @@ static int encryptCore(const string& pubPath, const string& inPath, const string
     return out ? ST_OK : ST_IO;
 }
 
-static int encryptFile(const string& pubPath, const string& inPath, const string& outPath) {
+int taskD::encryptFile(const string& pubPath, const string& inPath, const string& outPath) {
     if (!fileExists(inPath) || !fileExists(pubPath)) {
         cerr << "Input file or key file not found\n";
         return ST_IO;
@@ -248,13 +245,13 @@ static int encryptFile(const string& pubPath, const string& inPath, const string
 }
 
 // ================= Decrypt =================
-static int badFormat(const char* msg) {
+int taskD::badFormat(const char* msg) {
     cerr << "Format error: " << msg << endl;
     return ST_FORMAT;
 }
 
 // writes the plaintext to partPath (it must not be used before the tag is verified)
-static int decryptCore(const string& privPath, const string& inPath, const string& partPath) {
+int taskD::decryptCore(const string& privPath, const string& inPath, const string& partPath) {
     Key sk = loadKey(privPath, true);
     if (!sk)
         return ST_FORMAT;
@@ -318,7 +315,7 @@ static int decryptCore(const string& privPath, const string& inPath, const strin
     return out ? ST_OK : ST_IO;
 }
 
-static int decryptFile(const string& privPath, const string& inPath, const string& outPath) {
+int taskD::decryptFile(const string& privPath, const string& inPath, const string& outPath) {
     if (!fileExists(inPath) || !fileExists(privPath)) {
         cerr << "Input file or key file not found\n";
         return ST_IO;
@@ -347,7 +344,7 @@ static int decryptFile(const string& privPath, const string& inPath, const strin
 
 // ================== Modes ==============
 // mode 1
-static void modeGenKey() {
+void taskD::modeGenKey() {
     int bits;
     string dir;
     if (!readInt("Bits (2048/3072/4096): ", bits) || !readStr("Output directory (. = current): ", dir))
@@ -357,7 +354,7 @@ static void modeGenKey() {
 
 // mode 2: view a public or a private key.
 // For a private key only public information is shown (private values are never printed).
-static void modeViewKey() {
+void taskD::modeViewKey() {
     int type;
     string path;
     if (!readInt("Key type (1 = public, 2 = private): ", type) || !readStr("Key file (PEM/DER): ", path))
@@ -406,7 +403,7 @@ static void modeViewKey() {
 }
 
 // mode 3
-static void modeEncrypt() {
+void taskD::modeEncrypt() {
     string pub, in, out;
     if (!readStr("Public key file (PEM/DER): ", pub) || !readStr("Input file: ", in) ||
         !readStr("Output package: ", out))
@@ -418,7 +415,7 @@ static void modeEncrypt() {
 }
 
 // mode 4
-static void modeDecrypt() {
+void taskD::modeDecrypt() {
     string priv, in, out;
     if (!readStr("Private key file (PEM/DER): ", priv) || !readStr("Input package: ", in) ||
         !readStr("Output file: ", out))
@@ -430,7 +427,7 @@ static void modeDecrypt() {
 }
 
 // mode 5: corrupt a package for the negative tests (D-T4 .. D-T8)
-static void modeTamper() {
+void taskD::modeTamper() {
     string in, out;
     int op, v = 0, off = 0;
     if (!readStr("Input package: ", in) || !readStr("Output (corrupted copy): ", out) ||
@@ -489,7 +486,7 @@ struct DirGuard {
     }
 };
 
-static void runSelfTest() {
+void taskD::runSelfTest() {
     error_code ec;
     string dir = (filesystem::temp_directory_path(ec) / "task04_selftest").string();
     filesystem::remove_all(dir, ec);
@@ -618,27 +615,4 @@ static void runSelfTest() {
 
     cout << "\nSummary: " << pass << " passed, " << fail << " failed"
          << "  (D-T11 interoperability must be tested with another group)\n";
-}
-
-// dispatcher
-static bool runMode(int mode) {
-    switch (mode) {
-        case 0: return false;
-        case 1: modeGenKey();  break;
-        case 2: modeViewKey(); break;
-        case 3: modeEncrypt(); break;
-        case 4: modeDecrypt(); break;
-        case 5: modeTamper();  break;
-        case 6: runSelfTest(); break;
-        default: cout << "Invalid mode!\n\n";
-    }
-    return true;
-}
-
-// ===================== main ===================
-int main() {
-    do {
-        showMenu();
-    } while (runMode(readMode()));
-    return 0;
 }

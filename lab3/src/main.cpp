@@ -1,0 +1,325 @@
+#include <openssl/bio.h>
+#include <openssl/bn.h>
+#include <openssl/crypto.h>
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/kdf.h>
+#include <openssl/params.h>
+#include <openssl/pem.h>
+#include <openssl/rand.h>
+#include <openssl/rsa.h>
+#include <openssl/x509.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "helpers.hpp"
+#include "taskA.hpp"
+#include "taskB.hpp"
+#include "taskC.hpp"
+#include "taskD.hpp"
+#include "taskE.hpp"
+
+const size_t MAX_OS2IP_BYTES = 1024;  
+const size_t MAX_DEC_DIGITS  = 10000;
+
+struct Error : runtime_error {
+    int code;
+    explicit Error(const string& m, int c = ST_USAGE) : runtime_error(m), code(c) {}
+};
+
+// ================= Args =================
+struct Args {
+    string cmd;
+    vector<string> pos;                 // tham so vi tri (mod-add a b m ...)
+    map<string, string> kv;
+    set<string> flags;
+    bool has(const string& k) const { return kv.count(k) > 0; }
+    string get(const string& k, const string& d = "") const {
+        auto it = kv.find(k);
+        return it == kv.end() ? d : it->second;
+    }
+    string need(const string& k) const {
+        if (!has(k)) throw Error("missing --" + k);
+        return kv.at(k);
+    }
+    bool flag(const string& k) const { return flags.count(k) > 0; }
+};
+
+static const set<string> BOOL_FLAGS = {"hex", "force", "show-private", "help"};
+
+static Args parseArgs(int argc, char** argv) {
+    Args a;
+    int i = 1;
+    if (i < argc && string(argv[i]).rfind("--", 0) != 0) a.cmd = argv[i++];
+    for (; i < argc; ++i) {
+        string t = argv[i];
+        if (t.rfind("--", 0) != 0) { a.pos.push_back(t); continue; }   // "-3" hay "" la tham so vi tri, se bi tu choi khi parse
+        string k = t.substr(2);
+        if (BOOL_FLAGS.count(k)) { a.flags.insert(k); continue; }
+        if (i + 1 >= argc) throw Error("option --" + k + " requires a value");
+        a.kv[k] = argv[++i];
+    }
+    return a;
+}
+
+static void usage() {
+    cout <<
+R"(lab03 - OpenSSL, RSA and RSA-based KEM
+
+Task A (BIGNUM, so thap phan khong dau)
+   mod-add | mod-sub | mod-mul | mod-exp <a> <b> <m> [--hex]
+   gcd <a> <b> [--hex]
+   mod-inverse <a> <m> [--hex]
+
+Task B (khoa RSA)
+   rsa-params --bits 128..1024    (Educational)
+   keygen --bits 2048|3072|4096 [--out-dir D] [--force]
+   key-convert --type public|private --in F --out F --outform PEM|DER
+   key-info --pub F
+   key-check --priv F --pub F
+
+ Task C (textbook RSA, OAEP)
+   os2ip --hex HEX
+   i2osp --int DEC --len L
+   raw-rsa --bits 512..1024               (Educational)
+   oaep-demo [--pub F --priv F]           (random genkey 3072 bit)
+
+ Task D (RSA-OAEP + AES-256-GCM)
+   encrypt --pub F --in F --out F [--force]
+   decrypt --priv F --in F --out F [--force]
+   hybrid-selftest                        (D-T1..D-T10)
+
+ Task E (RSASVE KEM + HKDF + AES-256-GCM)
+   kem-encrypt --pub F --in F --out F [--force]
+   kem-decrypt --priv F --in F --out F [--force]
+   kem-selftest                           (E-T1..E-T9)
+
+Exit code: 0 ok, 1 usage/input, 2 I/O, 3 malformed data, 4 crypto failure, 5 internal
+Ket qua ra stdout, thong bao loi ra stderr.
+)";
+}
+
+// ================= Helpers =================
+static size_t toSize(const string& s, const char* name) {
+    try { size_t p; unsigned long long v = stoull(s, &p); if (p != s.size() || s.empty() || s[0] == '-') throw 0; return (size_t)v; }
+    catch (...) { throw Error(string(name) + " must be a non-negative integer"); }
+}
+
+static void needPos(const Args& a, size_t n) {
+    if (a.pos.size() != n) throw Error("'" + a.cmd + "' needs exactly " + to_string(n) + " argument(s)");
+}
+
+static Bn num(const string& s) {
+    Bn x = newBn();
+    if (!parseStr2Dec(s, x)) throw Error("invalid integer operand");
+    return x;
+}
+
+static void printBn(const BIGNUM* x, bool hex) {
+    cout << (hex ? parseHex(x) : parseDec(x)) << "\n";
+}
+
+static int fromBool(bool ok, int failCode) { return ok ? ST_OK : failCode; }
+
+static void removeIfForce(const Args& a, const string& out) {
+    if (a.flag("force")) removeFile(out);
+}
+
+// ================= Task A =================
+static int cmdModOp(const Args& a) {
+    needPos(a, 3);
+    Bn x = num(a.pos[0]), y = num(a.pos[1]), m = num(a.pos[2]), r = newBn();
+    Ctx ctx = newCtx();
+    if (BN_is_zero(G(m))) throw Error("m must be >= 1");
+    int ok = 0;
+    if (a.cmd == "mod-add")      ok = BN_mod_add(G(r), G(x), G(y), G(m), G(ctx));
+    else if (a.cmd == "mod-sub") ok = BN_mod_sub(G(r), G(x), G(y), G(m), G(ctx));
+    else if (a.cmd == "mod-mul") ok = BN_mod_mul(G(r), G(x), G(y), G(m), G(ctx));
+    else                         ok = BN_mod_exp(G(r), G(x), G(y), G(m), G(ctx));
+    if (!ok) { ERR_clear_error(); return ST_INTERNAL; }
+    printBn(G(r), a.flag("hex"));
+    return ST_OK;
+}
+
+static int cmdGcd(const Args& a) {
+    needPos(a, 2);
+    Bn x = num(a.pos[0]), y = num(a.pos[1]), r = newBn();
+    Ctx ctx = newCtx();
+    if (!BN_gcd(G(r), G(x), G(y), G(ctx))) { ERR_clear_error(); return ST_INTERNAL; }
+    printBn(G(r), a.flag("hex"));
+    return ST_OK;
+}
+
+static int cmdModInverse(const Args& a) {
+    needPos(a, 2);
+    Bn x = num(a.pos[0]), m = num(a.pos[1]), r = newBn(), g = newBn();
+    Ctx ctx = newCtx();
+    if (BN_is_zero(G(m)) || BN_is_one(G(m))) throw Error("m must be >= 2");
+    if (!BN_mod_inverse(G(r), G(x), G(m), G(ctx))) {
+        ERR_clear_error();
+        BN_gcd(G(g), G(x), G(m), G(ctx));
+        cout << "no inverse: gcd(a,m) = " << parseDec(G(g)) << "\n";
+        return ST_CRYPTO;
+    }
+    printBn(G(r), a.flag("hex"));
+    return ST_OK;
+}
+
+// ================= Task B =================
+static int cmdRsaParams(const Args& a) {
+    size_t bits = toSize(a.need("bits"), "--bits");
+    if (bits < 128 || bits > 1024) throw Error("--bits must be in [128, 1024]");
+    cout << "EDUCATIONAL KEY - NOT FOR USE\n";
+    // Luu y: taskB::rsaParams in ca gia tri rieng (chi hop le voi khoa giao duc <= 1024 bit).
+    return fromBool(taskB::rsaParams((int)bits), ST_CRYPTO);
+}
+
+static int cmdKeygen(const Args& a) {
+    int bits = (int)toSize(a.get("bits", "3072"), "--bits");
+    if (bits != 2048 && bits != 3072 && bits != 4096) throw Error("--bits must be 2048, 3072 or 4096");
+    string dir = a.get("out-dir", ".");
+    if (!a.flag("force"))
+        for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
+            if (fileExists((filesystem::path(dir) / f).string()))
+                throw Error("refusing to overwrite " + (filesystem::path(dir) / f).string() + " (use --force)", ST_IO);
+    if (!taskB::genKeyFiles(dir, bits)) return ST_INTERNAL;
+    error_code ec;                                              // private key: 0600 (POSIX)
+    for (const char* f : {"private.pem", "private.der"})
+        filesystem::permissions(filesystem::path(dir) / f,
+                                filesystem::perms::owner_read | filesystem::perms::owner_write,
+                                filesystem::perm_options::replace, ec);
+    return ST_OK;
+}
+
+static int cmdKeyConvert(const Args& a) {
+    string type = a.need("type"), form = a.need("outform");
+    if (type != "public" && type != "private") throw Error("--type must be public|private");
+    if (form != "PEM" && form != "DER") throw Error("--outform must be PEM|DER");
+    string in = a.need("in"), out = a.need("out");
+    if (!fileExists(in)) throw Error("input file not found: " + in, ST_IO);
+    removeIfForce(a, out);
+    if (fileExists(out)) throw Error("output already exists: " + out + " (use --force)", ST_IO);
+    bool ok = taskB::convertKey(in, out, type == "private", form == "PEM");
+    if (ok) cout << "Converted -> " << out << "\n";
+    return fromBool(ok, ST_FORMAT);
+}
+
+static int cmdKeyInfo(const Args& a) {
+    string pub = a.need("pub");
+    if (!fileExists(pub)) throw Error("file not found: " + pub, ST_IO);
+    return fromBool(taskB::keyInfo(pub), ST_FORMAT);
+}
+
+static int cmdKeyCheck(const Args& a) {
+    string priv = a.need("priv"), pub = a.need("pub");
+    if (!fileExists(priv) || !fileExists(pub)) throw Error("key file not found", ST_IO);
+    if (!::loadKey(priv, true) || !::loadKey(pub, false)) return ST_FORMAT;   // khong parse duoc -> exit 3
+    return fromBool(taskB::keyCheck(priv, pub), ST_CRYPTO);                   // MATCH 0 / MISMATCH 4
+}
+
+// ================= Task C =================
+static int cmdOs2ip(const Args& a) {
+    string h = a.need("hex");
+    Bytes X;
+    if (!fromHex(h, X, MAX_OS2IP_BYTES)) throw Error("invalid hex string");   // "" = chuoi rong = 0
+    Bn x = taskC::os2ip(X);
+    cout << parseDec(G(x)) << "\n";
+    return ST_OK;
+}
+
+static int cmdI2osp(const Args& a) {
+    Bn x = num(a.need("int"));
+    size_t len = toSize(a.need("len"), "--len");
+    if (len > MAX_OS2IP_BYTES) throw Error("--len too large");
+    Bytes out;
+    if (!taskC::i2osp(G(x), len, out)) throw Error("integer too large");
+    cout << toHex(out) << "\n";
+    return ST_OK;
+}
+
+static int cmdRawRsa(const Args& a) {
+    size_t bits = toSize(a.need("bits"), "--bits");
+    if (bits < 512 || bits > 1024) throw Error("--bits must be in [512, 1024]");
+    cout << "EDUCATIONAL - INSECURE\n";
+    taskC::EduKey K;
+    if (!taskC::eduKeyGen((int)bits, K)) return ST_INTERNAL;
+    return fromBool(taskC::runExperiments(K), ST_CRYPTO);
+}
+
+static int cmdOaepDemo(const Args& a) {
+    Key pk(nullptr, EVP_PKEY_free), sk(nullptr, EVP_PKEY_free);
+    if (a.has("pub") || a.has("priv")) {
+        pk = ::loadKey(a.need("pub"), false);
+        sk = ::loadKey(a.need("priv"), true);
+        if (!pk || !sk) return ST_FORMAT;
+        if (EVP_PKEY_eq(G(pk), G(sk)) != 1) throw Error("key pair mismatch", ST_CRYPTO);
+    } else {
+        sk = taskC::genKey(3072);
+        if (!sk) return ST_INTERNAL;
+        EVP_PKEY_up_ref(G(sk));
+        pk.reset(G(sk));
+    }
+    return fromBool(taskC::oaepDemo(G(pk), G(sk)), ST_CRYPTO);
+}
+
+// ================= Task D / E =================
+static int cmdHybrid(const Args& a, bool enc) {
+    string key = a.need(enc ? "pub" : "priv"), in = a.need("in"), out = a.need("out");
+    removeIfForce(a, out);
+    int rc = enc ? taskD::encryptFile(key, in, out) : taskD::decryptFile(key, in, out);
+    if (rc == ST_OK) cout << (enc ? "Encrypted: " : "Decrypted: ") << out << "\n";
+    return rc;
+}
+
+static int cmdKem(const Args& a, bool enc) {
+    string key = a.need(enc ? "pub" : "priv"), in = a.need("in"), out = a.need("out");
+    removeIfForce(a, out);
+    int rc = enc ? taskE::kemEncrypt(key, in, out) : taskE::kemDecrypt(key, in, out);
+    if (rc == ST_OK) cout << (enc ? "Encrypted: " : "Decrypted: ") << out << "\n";
+    return rc;
+}
+
+// ================= main =================
+int main(int argc, char** argv) {
+    try {
+        Args a = parseArgs(argc, argv);
+        if (a.flag("help") || a.cmd.empty() || a.cmd == "help") { usage(); return (a.flag("help") || a.cmd == "help") ? 0 : ST_USAGE; }
+        const string& c = a.cmd;
+        if (c == "mod-add" || c == "mod-sub" || c == "mod-mul" || c == "mod-exp") return cmdModOp(a);
+        if (c == "gcd") return cmdGcd(a);
+        if (c == "mod-inverse") return cmdModInverse(a);
+        if (c == "rsa-params") return cmdRsaParams(a);
+        if (c == "keygen") return cmdKeygen(a);
+        if (c == "key-convert") return cmdKeyConvert(a);
+        if (c == "key-info") return cmdKeyInfo(a);
+        if (c == "key-check") return cmdKeyCheck(a);
+        if (c == "os2ip") return cmdOs2ip(a);
+        if (c == "i2osp") return cmdI2osp(a);
+        if (c == "raw-rsa") return cmdRawRsa(a);
+        if (c == "oaep-demo") return cmdOaepDemo(a);
+        if (c == "encrypt") return cmdHybrid(a, true);
+        if (c == "decrypt") return cmdHybrid(a, false);
+        if (c == "hybrid-selftest") { taskD::runSelfTest(); return ST_OK; }
+        if (c == "kem-encrypt") return cmdKem(a, true);
+        if (c == "kem-decrypt") return cmdKem(a, false);
+        if (c == "kem-selftest") { taskE::runSelfTest(); return ST_OK; }
+        throw Error("unknown subcommand: " + c);
+    }
+    catch (const Error& e) {
+        cerr << "ERROR: " << e.what() << "\n";
+        return e.code;
+    }
+    catch (const exception& e) {
+        cerr << "ERROR: invalid input (" << e.what() << ")\n";      // fail closed
+        return ST_USAGE;
+    }
+}

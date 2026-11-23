@@ -9,20 +9,18 @@
 #include <filesystem>  
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>    
 #include <vector>
 
-#include "helpers.hpp"
 #include "taskB.hpp"
 
 using namespace std;
 
 // =============== Helpers ================
 // show menu
-static void showMenu() {
+static void taskB::showMenu() {
     cout << "\n================================================\n"
          << "Select mode (1-5):\n"
          << " 1: Generate educational RSA key\n"
@@ -36,121 +34,13 @@ static void showMenu() {
 }
 
 // gcd(e, x-1) == 1 ?
-bool coprime(const BIGNUM* e, const BIGNUM* x, BN_CTX* ctx) {
+bool taskB::coprime(const BIGNUM* e, const BIGNUM* x, BN_CTX* ctx) {
     Bn t = newBn(), g = newBn();
     return BN_sub(G(t), x, BN_value_one()) && BN_gcd(G(g), e, G(t), ctx) && BN_is_one(G(g));
 }
 
-// ============== File IO ===================
-// save key 
-bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
-    if (isPrivate) {   
-        ofstream touch(path, ios::binary | ios::trunc); 
-    }
-
-    Bio bio(BIO_new_file(path.c_str(), "wb"), BIO_free_all);
-    if (!bio) { 
-        cerr << "Cannot save file: " << path << endl; 
-        return false; 
-    }
-
-    if (isPrivate)  
-        CHK(pem ? PEM_write_bio_PKCS8PrivateKey(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr)
-                : i2d_PKCS8PrivateKey_bio(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr));
-    else            
-        CHK(pem ? PEM_write_bio_PUBKEY(G(bio), key) : i2d_PUBKEY_bio(G(bio), key));
-    return true;
-}
-
-// load key
-Key loadKey(const string& path, bool isPrivate) {
-    Key key(nullptr, EVP_PKEY_free);
-
-    ifstream f(path, ios::binary);
-    if (!f) { 
-        cerr << "Cannot open file: " << path << endl; 
-        return key; 
-    }
-
-    vector<unsigned char> raw((istreambuf_iterator<char>(f)), istreambuf_iterator<char>());
-    Wipe w1{raw};
-    if (raw.empty() || raw.size() > (1u << 20)) { 
-        cerr << "Empty file or file is too big\n"; 
-        return key; 
-    }
-
-    vector<unsigned char> der;
-    Wipe w2{der};
-
-    // PEM -> DER (kiem tra nhan) hoac coi nhu DER
-    string_view sv(reinterpret_cast<const char*>(raw.data()), raw.size());
-    if (sv.find("-----BEGIN") != string_view::npos) {
-        Bio bio(BIO_new_mem_buf(raw.data(), static_cast<int>(raw.size())), BIO_free_all);
-        char *name = nullptr;
-        char *hdr = nullptr;
-        unsigned char *buf = nullptr;
-        long n = 0;
-
-        if (!bio || !PEM_read_bio(G(bio), &name, &hdr, &buf, &n)) {
-            cerr << "Invalid PEM\n";
-            ERR_clear_error();
-            return key;
-        }
-
-        der.assign(buf, buf + n);
-
-        OPENSSL_cleanse(buf, static_cast<size_t>(n));
-        OPENSSL_free(name); 
-        OPENSSL_free(hdr); 
-        OPENSSL_free(buf);
-    } 
-    else {
-        der = raw;
-    }
-
-    // DER -> EVP_PKEY: public = SPKI, private = PKCS#8
-    const unsigned char *p = der.data();
-    EVP_PKEY *k = nullptr;
-    if (isPrivate) {
-        PKCS8_PRIV_KEY_INFO* info = d2i_PKCS8_PRIV_KEY_INFO(nullptr, &p, static_cast<long>(der.size()));
-        if (info) { 
-            k = EVP_PKCS82PKEY(info); 
-            PKCS8_PRIV_KEY_INFO_free(info); 
-        }
-    } 
-    else {
-        k = d2i_PUBKEY(nullptr, &p, static_cast<long>(der.size()));
-    }
-
-    if (!k) {
-        cerr << "Cannot decrypt key\n";
-        ERR_clear_error();
-        return key;
-    }
-    key.reset(k);
-
-    if (p != der.data() + der.size()) {
-        cerr << "There is more info after DER obj\n"; 
-        key.reset();
-        return key;
-    }
-    
-    if (!EVP_PKEY_is_a(G(key), "RSA")) {
-        cerr << "This is NOT RSA key\n"; 
-        key.reset();
-        return key;
-    }
-    
-    if (EVP_PKEY_get_bits(G(key)) < 2048) {
-        cerr << "Key len must be more than 2048 bits\n"; 
-        key.reset();
-        return key;
-    }
-    return key;
-}
-
 // ================= Calculate Params =================
-bool rsaFromPrimes(const BIGNUM* p, const BIGNUM* q, const BIGNUM* e) {
+bool taskB::rsaFromPrimes(const BIGNUM* p, const BIGNUM* q, const BIGNUM* e) {
     Ctx ctx(BN_CTX_new(), BN_CTX_free);
     CHK(ctx);
 
@@ -249,14 +139,14 @@ bool rsaParams(const int &bits) {
     do {   // re-generate neu p == q || gcd(e, p-1) != 1 || gcd(e, q-1) != 1
         CHK(BN_generate_prime_ex2(G(p), bits / 2, 0, nullptr, nullptr, nullptr, G(ctx)));
         CHK(BN_generate_prime_ex2(G(q), bits / 2, 0, nullptr, nullptr, nullptr, G(ctx)));
-    } while (BN_cmp(G(p), G(q)) == 0 || !coprime(G(e), G(p), G(ctx)) || !coprime(G(e), G(q), G(ctx)));
+    } while (BN_cmp(G(p), G(q)) == 0 || !taskB::coprime(G(e), G(p), G(ctx)) || !taskB::coprime(G(e), G(q), G(ctx)));
     
-    return rsaFromPrimes(G(p), G(q), G(e));
+    return taskB::rsaFromPrimes(G(p), G(q), G(e));
 }
 
 // ========== Product RSA key ==========
 // 2048 / 3072 / 4096 bits 
-Key genKey(int bits) {
+Key taskB::genKey(int bits) {
     Key key(nullptr, EVP_PKEY_free);
 
     if (bits != 2048 && bits != 3072 && bits != 4096) { 
@@ -276,27 +166,29 @@ Key genKey(int bits) {
 }    
 
 // private/public .pem/.der
-bool genKeyFiles(const string& dir, const int &bits) {
+bool taskB::genKeyFiles(const string& dir, const int &bits) {
     error_code ec;
-    filesystem::create_directories(dir, ec);
+    
+    filesystem::path base = dir.empty() ? filesystem::current_path(ec) : filesystem::path(dir);
+    
     if (ec) { 
         cerr << "Khong tao duoc thu muc: " << dir << endl; 
         return false; 
     }
 
-    string priPem = (filesystem::path(dir) / "private.pem").string();
-    string priDer = (filesystem::path(dir) / "private.der").string();
-    string pubPem = (filesystem::path(dir) / "public.pem").string();
-    string pubDer = (filesystem::path(dir) / "public.der").string();
+    string priPem = (base / "private.pem").string();
+    string priDer = (base / "private.der").string();
+    string pubPem = (base / "public.pem").string();
+    string pubDer = (base / "public.der").string();
 
     Key key = genKey(bits);
     if (!key) 
         return false;
 
-    bool ok = saveKey(priPem, G(key), true, true) && 
-              saveKey(priDer, G(key), true, false) &&
-              saveKey(pubPem, G(key), false, true) && 
-              saveKey(pubDer, G(key), false, false);
+    bool ok = ::saveKey(priPem, G(key), true, true) && 
+              ::saveKey(priDer, G(key), true, false) &&
+              ::saveKey(pubPem, G(key), false, true) && 
+              ::saveKey(pubDer, G(key), false, false);
 
     if (ok) 
         cout << "File saved: " << priPem << ", " << priDer << ", " << pubPem << ", " << pubDer << endl;
@@ -304,15 +196,15 @@ bool genKeyFiles(const string& dir, const int &bits) {
 }
 
 // convert key format PER -> DER -> PER
-bool convertKey(const string& in, const string& out, bool isPrivate, bool outPem) {
+bool taskB::convertKey(const string& in, const string& out, bool isPrivate, bool outPem) {
     Key key = loadKey(in, isPrivate);
     if (!key) 
         return false;
-    return saveKey(out, G(key), isPrivate, outPem);
+    return ::saveKey(out, G(key), isPrivate, outPem);
 }
 
 // get public key ID
-string keyId(EVP_PKEY* key) {
+string taskB::keyId(EVP_PKEY* key) {
     int len = i2d_PUBKEY(key, nullptr);
     if (len <= 0) 
         return "";
@@ -326,7 +218,7 @@ string keyId(EVP_PKEY* key) {
 }
 
 // get key info
-bool keyInfo(const string& path) {
+bool taskB::keyInfo(const string& path) {
     Key key = loadKey(path, false);
     if (!key) 
         return false;
@@ -354,7 +246,7 @@ bool keyInfo(const string& path) {
     return true;
 }
 
-bool keyCheck(const string& privPath, const string& pubPath) {
+bool taskB::keyCheck(const string& privPath, const string& pubPath) {
     Key sk = loadKey(privPath, true);
     if (!sk) 
         return false;
@@ -386,7 +278,7 @@ bool keyCheck(const string& privPath, const string& pubPath) {
 }
 
 // hexdump 
-bool hexDump(const string& path) {
+bool taskB::hexDump(const string& path) {
     ifstream f(path, ios::binary);
     if (!f) {
         cerr << "Cannot open file: " << path << endl;
@@ -436,7 +328,7 @@ bool hexDump(const string& path) {
 
 // ================== runMode ==============
 // mode 1
-static void modeEduKey() {
+static void taskB::modeEduKey() {
     int bits;
     if (!readInt("Bits (128..1024): ", bits)) 
         return;
@@ -444,7 +336,7 @@ static void modeEduKey() {
 }
 
 // mode 2 
-static void modeGenKey() {
+static void taskB::modeGenKey() {
     int bits;
     string dir;
     if (!readInt("Bits (2048/3072/4096): ", bits) || 
@@ -455,7 +347,7 @@ static void modeGenKey() {
 }
 
 // mode 3
-static void modeConvert() {
+static void taskB::modeConvert() {
     int type, fmt;
     string in, out;
     if (!readInt("Key type (1 = public, 2 = private): ", type) ||
@@ -473,7 +365,7 @@ static void modeConvert() {
 }
 
 // mode 4
-static void modeInfo() {
+static void taskB::modeInfo() {
     string pub;
     if (!readStr("Public key file: ", pub)) 
         return;
@@ -481,33 +373,10 @@ static void modeInfo() {
 }
 
 // mode 5
-static void modeCheck() {
+static void taskB::modeCheck() {
     string pri, pub;
     if (!readStr("Private key file: ", pri) || 
         !readStr("Public key file: ", pub)) 
         return;
     keyCheck(pri, pub);
-}
-
-// dispatcher
-static bool runMode(int mode) {
-    switch (mode) {
-        case 0: return false;
-        case 1: modeEduKey();  break;   // rsaParams
-        case 2: modeGenKey();  break;   // genKeyFiles
-        case 3: modeConvert(); break;   // convertKey
-        case 4: modeInfo();    break;   // keyInfo
-        case 5: modeCheck();   break;   // keyCheck
-        default: cout << "Invalid mode!\n\n";
-    }
-    return true;
-}
-
-
-// ===================== main ===================
-int main() {
-    do {
-        showMenu();  
-    } while (runMode(readMode()));
-    return 0;
 }

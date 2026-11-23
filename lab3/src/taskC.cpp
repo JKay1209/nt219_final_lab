@@ -6,26 +6,20 @@
 #include <openssl/rsa.h>
 #include <openssl/x509.h>
 
-#include <cctype>
 #include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "helpers.hpp"
+#include "taskC.hpp"
 
 using namespace std;
 
-static const size_t MAX_OS2IP_BYTES = 1024;  
-static const size_t MAX_DEC_DIGITS  = 10000;
-
 // =============== Helpers ================
-static void showMenu() {
+void taskC::showMenu() {
     cout << "\n================================================\n"
          << "Select mode (1-6):\n"
          << " 1: OS2IP  (hex string -> integer)\n"
@@ -39,17 +33,17 @@ static void showMenu() {
          << "Mode: ";
 }
 
-static void banner() {
+void taskC::banner() {
     cout << "\n=== EDUCATIONAL RSA ===\n";
 }
 
 // =============== OS2IP / I2OSP (RFC 8017) ================
-Bn os2ip(const Bytes& m) {
+Bn taskC::os2ip(const Bytes& m) {
     return Bn(BN_bin2bn(m.data(), static_cast<int>(m.size()), nullptr), BN_clear_free);
 }
 
 // big-endian, fixed width len. Never truncates: false if x >= 256^len
-bool i2osp(const BIGNUM* x, size_t len, Bytes& m) {
+bool taskC::i2osp(const BIGNUM* x, size_t len, Bytes& m) {
     m.clear();
     if (BN_is_negative(x))
         return false;
@@ -69,13 +63,13 @@ struct EduKey {
     size_t k = 0;   // byte length of n
 };
 
-static bool coprime(const BIGNUM* e, const BIGNUM* x, BN_CTX* ctx) {
+bool taskC::coprime(const BIGNUM* e, const BIGNUM* x, BN_CTX* ctx) {
     Bn t = newBn(), g = newBn();
     return BN_sub(G(t), x, BN_value_one()) && BN_gcd(G(g), e, G(t), ctx) && BN_is_one(G(g));
 }
 
 // 512 <= bits <= 1024, e = 65537, d = e^-1 mod lambda(n)
-bool eduKeyGen(int bits, EduKey& Key) {
+bool taskC::eduKeyGen(int bits, EduKey& Key) {
     if (bits < 512 || bits > 1024) {
         cerr << "bit len must be in [512, 1024]\n";
         return false;
@@ -104,7 +98,7 @@ bool eduKeyGen(int bits, EduKey& Key) {
 }
 
 // c = m^e mod n, only for 0 <= m < n
-bool rawEncrypt(const BIGNUM* m, const EduKey& Key, BN_CTX* ctx, Bn& c) {
+bool taskC::rawEncrypt(const BIGNUM* m, const EduKey& Key, BN_CTX* ctx, Bn& c) {
     if (BN_is_negative(m) || BN_cmp(m, G(Key.n)) >= 0) {
         cerr << "Rejected: m >= n (message out of range)\n";
         return false;
@@ -114,14 +108,14 @@ bool rawEncrypt(const BIGNUM* m, const EduKey& Key, BN_CTX* ctx, Bn& c) {
 }
 
 // m = c^d mod n
-bool rawDecrypt(const BIGNUM* c, const EduKey& Key, BN_CTX* ctx, Bn& m) {
+bool taskC::rawDecrypt(const BIGNUM* c, const EduKey& Key, BN_CTX* ctx, Bn& m) {
     CHK(BN_mod_exp(G(m), c, G(Key.d), G(Key.n), ctx));
     return true;
 }
 
 // ================= Experiments =================
 // (i) round trip for every vector: X -> m -> c -> m' -> X'
-static bool expRoundTrip(const EduKey& Key, BN_CTX* ctx) {
+bool taskC::expRoundTrip(const EduKey& Key, BN_CTX* ctx) {
     vector<string> vecs = {"000001", "01", "0100", "00ff00", ""};
     Bytes rnd(32);
     CHK(RAND_bytes(rnd.data(), static_cast<int>(rnd.size())) == 1);
@@ -131,7 +125,7 @@ static bool expRoundTrip(const EduKey& Key, BN_CTX* ctx) {
     bool all = true;
     for (const string& h : vecs) {
         Bytes X, X2;
-        if (!parseStr2Hex(h, X)) 
+        if (!parseHex2Bytes(h, X)) 
             return false;
         Bn m = os2ip(X), c = newBn(), m2 = newBn();
         bool ok = rawEncrypt(G(m), Key, ctx, c) && rawDecrypt(G(c), Key, ctx, m2) && i2osp(G(m2), X.size(), X2) && X2 == X;
@@ -143,7 +137,7 @@ static bool expRoundTrip(const EduKey& Key, BN_CTX* ctx) {
 }
 
 // (ii) range: OS2IP(X) >= n must be rejected before exponentiation
-static bool expRange(const EduKey& Key, BN_CTX* ctx) {
+bool taskC::expRange(const EduKey& Key, BN_CTX* ctx) {
     Bytes X(Key.k, 0xff);                 // 256^k - 1 >= n
     Bn m = os2ip(X), c = newBn();
     bool rejected = !rawEncrypt(G(m), Key, ctx, c);
@@ -152,7 +146,7 @@ static bool expRange(const EduKey& Key, BN_CTX* ctx) {
 }
 
 // (iii) determinism: same message, same ciphertext
-static bool expDeterminism(const EduKey& Key, BN_CTX* ctx) {
+bool taskC::expDeterminism(const EduKey& Key, BN_CTX* ctx) {
     Bn m = newBn(), c1 = newBn(), c2 = newBn();
     CHK(BN_set_word(G(m), 123456789));
     CHK(rawEncrypt(G(m), Key, ctx, c1) && rawEncrypt(G(m), Key, ctx, c2));
@@ -164,7 +158,7 @@ static bool expDeterminism(const EduKey& Key, BN_CTX* ctx) {
 }
 
 // (iv) malleability: c1*c2 mod n decrypts to m1*m2 mod n; forged without d
-static bool malleability(const EduKey& Key, BN_CTX* ctx, unsigned long a, unsigned long b, const char* name) {
+bool taskC::malleability(const EduKey& Key, BN_CTX* ctx, unsigned long a, unsigned long b, const char* name) {
     Bn m1 = newBn(), m2 = newBn(), c1 = newBn(), c2 = newBn(), cf = newBn();
     Bn mf = newBn(), expect = newBn();
     CHK(BN_set_word(G(m1), a) && BN_set_word(G(m2), b));
@@ -178,7 +172,7 @@ static bool malleability(const EduKey& Key, BN_CTX* ctx, unsigned long a, unsign
     return ok;
 }
 
-static bool expMalleability(const EduKey& Key, BN_CTX* ctx) {
+bool taskC::expMalleability(const EduKey& Key, BN_CTX* ctx) {
     unsigned char r[8];
     CHK(RAND_bytes(r, sizeof r) == 1);
     unsigned long a = (static_cast<unsigned long>(r[0]) << 16 | r[1] << 8 | r[2]) % 100000 + 2;
@@ -188,7 +182,7 @@ static bool expMalleability(const EduKey& Key, BN_CTX* ctx) {
     return o1 && o2;
 }
 
-static bool runExperiments(const EduKey& Key) {
+bool taskC::runExperiments(const EduKey& Key) {
     Ctx ctx(BN_CTX_new(), BN_CTX_free);
     CHK(ctx);
     cout << "\nBit length of n: " << BN_num_bits(G(Key.n)) << ", k = " << Key.k << " bytes\n";
@@ -207,76 +201,7 @@ static bool runExperiments(const EduKey& Key) {
     return ok;
 }
 
-// ================= Key loading (PEM/DER, same rules as Task B) =================
-Key loadKey(const string& path, bool isPrivate) {
-    Key key(nullptr, EVP_PKEY_free);
-
-    ifstream f(path, ios::binary);
-    if (!f) {
-        cerr << "Cannot open file: " << path << endl;
-        return key;
-    }
-    Bytes raw((istreambuf_iterator<char>(f)), istreambuf_iterator<char>());
-    if (raw.empty() || raw.size() > (1u << 20)) {
-        cerr << "Empty file or file is too big\n";
-        return key;
-    }
-
-    Bytes der;
-    string_view sv(reinterpret_cast<const char*>(raw.data()), raw.size());
-    if (sv.find("-----BEGIN") != string_view::npos) {
-        Bio bio(BIO_new_mem_buf(raw.data(), static_cast<int>(raw.size())), BIO_free_all);
-        char* name = nullptr;
-        char* hdr = nullptr;
-        unsigned char* buf = nullptr;
-        long n = 0;
-        if (!bio || !PEM_read_bio(G(bio), &name, &hdr, &buf, &n)) {
-            cerr << "Invalid PEM\n";
-            ERR_clear_error();
-            return key;
-        }
-        der.assign(buf, buf + n);
-        OPENSSL_cleanse(buf, static_cast<size_t>(n));
-        OPENSSL_free(name);
-        OPENSSL_free(hdr);
-        OPENSSL_free(buf);
-    } else {
-        der = raw;
-    }
-
-    const unsigned char* p = der.data();
-    EVP_PKEY* k = nullptr;
-    if (isPrivate) {
-        PKCS8_PRIV_KEY_INFO* info = d2i_PKCS8_PRIV_KEY_INFO(nullptr, &p, static_cast<long>(der.size()));
-        if (info) {
-            k = EVP_PKCS82PKEY(info);
-            PKCS8_PRIV_KEY_INFO_free(info);
-        }
-    } else {
-        k = d2i_PUBKEY(nullptr, &p, static_cast<long>(der.size()));
-    }
-    OPENSSL_cleanse(raw.data(), raw.size());
-    if (!k) {
-        cerr << "Cannot parse key\n";
-        ERR_clear_error();
-        return key;
-    }
-    key.reset(k);
-
-    if (p != der.data() + der.size()) {
-        cerr << "There is more info after DER obj\n";
-        key.reset();
-    } else if (!EVP_PKEY_is_a(G(key), "RSA")) {
-        cerr << "This is NOT RSA key\n";
-        key.reset();
-    } else if (EVP_PKEY_get_bits(G(key)) < 2048) {
-        cerr << "Key len must be at least 2048 bits\n";
-        key.reset();
-    }
-    return key;
-}
-
-Key genKey(int bits) {
+Key taskC::genKey(int bits) {
     Key key(nullptr, EVP_PKEY_free);
     PCtx ctx(EVP_PKEY_CTX_new_from_name(nullptr, "RSA", nullptr), EVP_PKEY_CTX_free);
     EVP_PKEY* raw = nullptr;
@@ -291,14 +216,14 @@ Key genKey(int bits) {
 }
 
 // ================= RSA-OAEP (SHA-256, MGF1-SHA-256, empty label) =================
-static bool oaepSetup(EVP_PKEY_CTX* c) {
+bool taskC::oaepSetup(EVP_PKEY_CTX* c) {
     return EVP_PKEY_CTX_set_rsa_padding(c, RSA_PKCS1_OAEP_PADDING) > 0 &&
            EVP_PKEY_CTX_set_rsa_oaep_md(c, EVP_sha256()) > 0 &&
            EVP_PKEY_CTX_set_rsa_mgf1_md(c, EVP_sha256()) > 0;
 }
 
 // returns false on any failure (error queue is cleared, nothing leaks)
-bool oaepEncrypt(EVP_PKEY* pk, const Bytes& m, Bytes& out) {
+bool taskC::oaepEncrypt(EVP_PKEY* pk, const Bytes& m, Bytes& out) {
     out.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, pk, nullptr), EVP_PKEY_CTX_free);
     size_t len = 0;
@@ -317,7 +242,7 @@ bool oaepEncrypt(EVP_PKEY* pk, const Bytes& m, Bytes& out) {
     return true;
 }
 
-bool oaepDecrypt(EVP_PKEY* sk, const Bytes& ct, Bytes& out) {
+bool taskC::oaepDecrypt(EVP_PKEY* sk, const Bytes& ct, Bytes& out) {
     out.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, sk, nullptr), EVP_PKEY_CTX_free);
     size_t len = 0;
@@ -337,7 +262,7 @@ bool oaepDecrypt(EVP_PKEY* sk, const Bytes& ct, Bytes& out) {
     return true;
 }
 
-static bool oaepDemo(EVP_PKEY* pk, EVP_PKEY* sk) {
+bool taskC::oaepDemo(EVP_PKEY* pk, EVP_PKEY* sk) {
     const size_t k = static_cast<size_t>(EVP_PKEY_get_bits(pk) + 7) / 8;
     const size_t hLen = 32;
     const size_t maxLen = k - 2 * hLen - 2;
@@ -392,17 +317,17 @@ static bool oaepDemo(EVP_PKEY* pk, EVP_PKEY* sk) {
 
 // ================== runMode ==============
 // mode 1: OS2IP
-static void modeOs2ip() {
+void taskC::modeOs2ip() {
     string h;
     Bytes X;
-    if (!readStr("Hex string (- for empty): ", h) || !parseStr2Hex(h, X))
+    if (!readStr("Hex string (- for empty): ", h) || !parseHex2Bytes(h, X))
         return;
     Bn x = os2ip(X);
     cout << "\nOS2IP = " << parseDec(G(x)) << endl;
 }
 
 // mode 2: I2OSP
-static void modeI2osp() {
+void taskC::modeI2osp() {
     string s;
     int len;
     Bn x = newBn();
@@ -420,7 +345,7 @@ static void modeI2osp() {
 }
 
 // mode 3: C-T1..C-T7
-static void modeTable() {
+void taskC::modeTable() {
     struct Case { const char* id; const char* hex; size_t width; const char* expect; };
     const Case cases[] = {
         {"C-T1", "000001", 3, "000001"}, {"C-T2", "000001", 1, "01"},
@@ -430,7 +355,7 @@ static void modeTable() {
     cout << "\n============ OS2IP / I2OSP ================\n";
     for (const Case& c : cases) {
         Bytes in, out;
-        parseStr2Hex(c.hex[0] ? c.hex : "-", in);
+        parseHex2Bytes(c.hex[0] ? c.hex : "-", in);
         Bn x = os2ip(in);
         bool fits = i2osp(G(x), c.width, out);
         string got = toHex(out.data(), out.size());
@@ -453,7 +378,7 @@ static void modeTable() {
 }
 
 // mode 4: worked key n = 3233, e = 17, d = 2753
-static bool modeWorked() {
+bool taskC::modeWorked() {
     banner();
     Ctx ctx(BN_CTX_new(), BN_CTX_free);
     CHK(ctx);
@@ -484,7 +409,7 @@ static bool modeWorked() {
 }
 
 // mode 5: raw-rsa (C-T10)
-static void modeRawRsa() {
+void taskC::modeRawRsa() {
     int bits;
     if (!readInt("Bits (512..1024): ", bits))
         return;
@@ -496,7 +421,7 @@ static void modeRawRsa() {
 }
 
 // mode 6: oaep-demo (C-T11)
-static void modeOaep() {
+void taskC::modeOaep() {
     string pubPath, privPath;
     if (!readStr("Public key file ('R' = randomly generate 3072-bit key): ", pubPath))
         return;
@@ -520,27 +445,4 @@ static void modeOaep() {
         }
     }
     oaepDemo(G(pk), G(sk));
-}
-
-// dispatcher
-static bool runMode(int mode) {
-    switch (mode) {
-        case 0: return false;
-        case 1: modeOs2ip();   break;
-        case 2: modeI2osp();   break;
-        case 3: modeTable();   break;
-        case 4: modeWorked();  break;
-        case 5: modeRawRsa();  break;
-        case 6: modeOaep();    break;
-        default: cout << "Invalid mode!\n\n";
-    }
-    return true;
-}
-
-// ===================== main ===================
-int main() {
-    do {
-        showMenu();
-    } while (runMode(readMode()));
-    return 0;
 }

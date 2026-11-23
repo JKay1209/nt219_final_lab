@@ -58,8 +58,8 @@ bool fromHex(const string& s, Bytes& out, size_t maxBytes = 1024);   // "" = 0 b
 // ---------- BIGNUM -> chuỗi ----------
 string parseDec(const BIGNUM* x);
 string parseHex(const BIGNUM* x);
-bool parseStr2Dec(const string& s, Bytes& out);
-bool parseStr2Hex(const string& s, Bytes& out);
+bool parseStr2Dec(const string& s, Bn& out);
+bool parseHex2Bytes(const string& s, Bytes& out);
 
 // ---------- File ----------
 bool readFile(const string& path, Bytes& b);
