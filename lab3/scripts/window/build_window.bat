@@ -8,11 +8,11 @@ set "COMPILER = "
 set "ACTION = "
 
 :PARSE_ARGS
-if "%~1"=="" goto :DONE_PARSE
-if /I "%~1"=="msvc"  set "COMPILER=msvc"  & shift & goto :PARSE_ARGS
-if /I "%~1"=="gcc"   set "COMPILER=gcc"   & shift & goto :PARSE_ARGS
-if /I "%~1"=="clang" set "COMPILER=clang" & shift & goto :PARSE_ARGS
-if /I "%~1"=="clean" set "ACTION=clean"   & shift & goto :PARSE_ARGS
+if "%~1" == "" goto :DONE_PARSE
+if /I "%~1" == "msvc"  set "COMPILER = msvc"  & shift & goto :PARSE_ARGS
+if /I "%~1" == "gcc"   set "COMPILER = gcc"   & shift & goto :PARSE_ARGS
+if /I "%~1" == "clang" set "COMPILER = clang" & shift & goto :PARSE_ARGS
+if /I "%~1" == "clean" set "ACTION = clean"   & shift & goto :PARSE_ARGS
 echo [WARN] Unknown argument: %~1
 shift
 goto :PARSE_ARGS
@@ -20,10 +20,10 @@ goto :PARSE_ARGS
 :DONE_PARSE
 
 :: Defaults
-if "%COMPILER%"=="" set "COMPILER=gcc"
+if "%COMPILER%" == "" set "COMPILER = gcc"
 
 :: Handle clean action
-if /I "%ACTION%"=="clean" (
+if /I "%ACTION%" == "clean" (
     echo Cleaning build directories...
     for /d %%D in (window_*) do (
         echo Removing %%D
@@ -33,26 +33,26 @@ if /I "%ACTION%"=="clean" (
 )
 
 :: Validate compiler choice
-set "VALID_COMPILER=0"
-if /I "%COMPILER%"=="msvc"   set "VALID_COMPILER=1"
-if /I "%COMPILER%"=="gcc"    set "VALID_COMPILER=1"
-if /I "%COMPILER%"=="clang"  set "VALID_COMPILER=1"
-if "%VALID_COMPILER%"=="0" (
+set "VALID_COMPILER = 0"
+if /I "%COMPILER%" == "msvc"   set "VALID_COMPILER = 1"
+if /I "%COMPILER%" == " gcc "  set "VALID_COMPILER = 1"
+if /I "%COMPILER%" == "clang"  set "VALID_COMPILER = 1"
+if "%VALID_COMPILER%" == "0" (
     echo [ERROR] Invalid compiler: %COMPILER%
-    echo Usage: scripts\build_windows.bat ^<msvc^|gcc^|clang^> [clean]
+    echo Usage: scripts\window\build_windows.bat ^<msvc^|gcc^|clang^> [clean]
     exit /b 1
 )
 
 :: Check for cmake
-where cmake >nul 2>nul
+where cmake > nul 2>nul
 if errorlevel 1 (
     echo [ERROR] cmake not found in PATH. Install: winget install Kitware.CMake
     exit /b 1
 )
 
 :: Set compiler-specific variables
-if /I "%COMPILER%"=="msvc" (
-    set "BUILD_DIR=build/window_msvc"
+if /I "%COMPILER%" == "msvc" (
+    set "BUILD_DIR = build/window_msvc"
     set GENERATOR=-G "Visual Studio 18 2026" -A x64
     set "CMAKE_CXX_COMPILER="
     if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
@@ -93,10 +93,9 @@ if /I "%COMPILER%"=="clang" (
 
 echo.
 echo ================================================================================
-echo Building Lab 2 AES Tool
+echo Building Lab 3 RSA Tool
 echo Compiler: %COMPILER%
 echo Build dir: %BUILD_DIR%
-echo Pure AES
 echo ================================================================================
 echo.
 
@@ -130,8 +129,8 @@ if errorlevel 1 (
 popd
 :: KAT
 echo == 4/4 KAT (Known Answer Tests) ==
-set "EXE=%BUILD_DIR%\aes_tool.exe"
-if not exist "!EXE!" set "EXE=%BUILD_DIR%\Release\aes_tool.exe"
+set "EXE=%BUILD_DIR%\rsa_tool.exe"
+if not exist "!EXE!" set "EXE=%BUILD_DIR%\Release\rsa_tool.exe"
 if not exist "!EXE!" (
     echo [ERROR] Executable not found: !EXE!
     exit /b 1
