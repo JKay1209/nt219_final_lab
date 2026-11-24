@@ -73,7 +73,7 @@ namespace taskA {
         return x; 
     }
 
-    TEST_CASE("================ Task A: modular arithmetic ==================") {
+    TEST_CASE("Task A: modular arithmetic") {
         Ctx ctx = newCtx();
         Bn r = newBn();
         const string m127 = "170141183460469231731687303715884105727";   // 2^127 - 1
@@ -104,7 +104,7 @@ namespace taskA {
         CHECK(parseDec(G(r)) == "5192217631581220737344928932233215");
     }
 
-    TEST_CASE("----------- Task A: input validation ----------------") {                                           // A-T9
+    TEST_CASE("Task A: input validation") {                                           // A-T9
         Bn x = newBn();
         CHECK_FALSE(parseStr2Dec("-3", x));
         CHECK_FALSE(parseStr2Dec("12a", x));
@@ -116,7 +116,7 @@ namespace taskA {
 
 // ============================== Task B ==============================
 namespace taskB {
-    TEST_CASE("================ Task B: educational parameters (p=61, q=53) ================") {
+    TEST_CASE("Task B: educational parameters (p=61, q=53)") {
         Bn p = newBn(), q = newBn(), e = newBn();
         BN_set_word(G(p), 61); BN_set_word(G(q), 53); BN_set_word(G(e), 65537);
         CHECK(rsaFromPrimes(G(p), G(q), G(e)));                    // 4 checks PASS
@@ -124,7 +124,7 @@ namespace taskB {
         CHECK_FALSE(rsaParams(64));                                // out of range
     }
 
-    TEST_CASE("------------- Task B: key generation, check, convert ---------------") {
+    TEST_CASE("Task B: key generation, check, convert") {
         CHECK_FALSE(genKey(1024));                                 // only 2048/3072/4096
 
         // B-T2: the persistent key sets (generated in keys/a and keys/b if missing)
@@ -194,7 +194,7 @@ namespace taskC {
         return toHex(out.data(), out.size());
     }
 
-    TEST_CASE("================ Task C: OS2IP / I2OSP (C-T1..C-T6) ================") {
+    TEST_CASE("Task C: OS2IP / I2OSP (C-T1..C-T6)") {
         bool f;
         CHECK(i2hex("000001", 3, f) == "000001"); CHECK(f);
         CHECK(i2hex("000001", 1, f) == "01");     CHECK(f);
@@ -207,7 +207,7 @@ namespace taskC {
         CHECK(parseDec(G(os2ip(x))) == "65280");
     }
 
-    TEST_CASE("--------------- Task C: textbook RSA key n=3233 (C-T8, C-T9) --------------") {
+    TEST_CASE("Task C: textbook RSA key n=3233 (C-T8, C-T9)") {
         Ctx ctx = newCtx();
         EduKey K;
         BN_set_word(G(K.n), 3233); BN_set_word(G(K.e), 17); BN_set_word(G(K.d), 2753); K.k = 2;
@@ -223,7 +223,7 @@ namespace taskC {
         CHECK(malleability(K, G(ctx), 6, 7, "6 x 7"));            // c1*c2 -> 42
     }
 
-    TEST_CASE("-------------- Task C: raw-rsa experiments on random 512-bit key (C-T10) -----------") {
+    TEST_CASE("Task C: raw-rsa experiments on random 512-bit key (C-T10)") {
         EduKey K;
         REQUIRE(eduKeyGen(512, K));
         CHECK(runExperiments(K));
@@ -231,7 +231,7 @@ namespace taskC {
         CHECK_FALSE(eduKeyGen(256, bad));
     }
 
-    TEST_CASE("------------ Task C: RSA-OAEP demo (C-T11) ---------------") {
+    TEST_CASE("Task C: RSA-OAEP demo (C-T11)") {
         REQUIRE(testkeys::ensure("taskA", 2048));
         Key pk = loadKey(testkeys::path("taskA", "public.pem"), false);
         Key sk = loadKey(testkeys::path("taskA", "private.pem"), true);
@@ -278,7 +278,7 @@ namespace taskD {
         }
     };
 
-    TEST_CASE("================ Task D: round trip, PEM/DER matrix, fresh packages (D-T1..D-T3) ================") {
+    TEST_CASE("Task D: round trip, PEM/DER matrix, fresh packages (D-T1..D-T3)") {
         Env e;
         for (size_t sz : {0, 1, 65537}) {
             Bytes data = randBytes(sz), back;
@@ -297,7 +297,7 @@ namespace taskD {
         CHECK(e.pack(data) != e.pack(data));
     }
 
-    TEST_CASE("-------------- Task D: wrong key fail closed (D-T4..D-T10) -------------") {
+    TEST_CASE("Task D: wrong key fail closed (D-T4..D-T10)") {
         Env e;
         const size_t k = 256;
         Bytes P0 = e.pack(Bytes(100, 'x'));
@@ -321,7 +321,7 @@ namespace taskD {
         CHECK(e.unpack(P0, testkeys::path("taskC", "private.pem")) == ST_FORMAT);
     }
 
-    TEST_CASE("------------- Task D: existing output is not overwritten ---------------") {
+    TEST_CASE("Task D: existing output is not overwritten") {
         Env e;
         e.pack(Bytes(10, 'x'));
         writeFile(e.P("out"), Bytes{1, 2, 3});
@@ -331,7 +331,7 @@ namespace taskD {
 
 // ============================== Task E ==============================
 namespace taskE {
-    TEST_CASE("================ Task E: KEM encaps/decaps and edu interop (E-T1, E-T2) ================") {
+    TEST_CASE("Task E: KEM encaps/decaps and edu interop (E-T1, E-T2)") {
         REQUIRE(testkeys::ensure("taskA", 2048));
         Key a = loadKey(testkeys::path("taskA", "private.pem"), true);
         REQUIRE(a);
@@ -350,7 +350,7 @@ namespace taskE {
         }
     }
 
-    TEST_CASE("--------------- Task E: HKDF known answer and label separation (E-T3, E-T4) --------------") {
+    TEST_CASE("Task E: HKDF known answer and label separation (E-T3, E-T4)") {
         Bytes ikm(22, 0x0b), salt, info, okm(42);
         for (unsigned char i = 0; i <= 0x0c; ++i) salt.push_back(i);
         for (unsigned char i = 0xf0; i <= 0xf9; ++i) info.push_back(i);
@@ -385,7 +385,7 @@ namespace taskE {
         int unpack(const Bytes& pkg) { return unpack(pkg, testkeys::path("taskA", "private.pem")); }
     };
 
-    TEST_CASE("------------ Task E: KEM file encryption (E-T5..E-T9) -------------") {
+    TEST_CASE("Task E: KEM file encryption (E-T5..E-T9)") {
         EnvE e;
         const size_t k = 256;
         const string pubA = testkeys::path("taskA", "public.pem"), privA = testkeys::path("taskA", "private.pem");
@@ -396,8 +396,8 @@ namespace taskE {
         for (const char* pub : {"pem", "der"})
             for (const char* priv : {"pem", "der"}) {
                 removeFile(e.P("pkg")); removeFile(e.P("dec"));
-                REQUIRE(kemEncrypt(testkeys::path("a", string("public.") + pub), e.P("plain"), e.P("pkg")) == ST_OK);
-                REQUIRE(kemDecrypt(testkeys::path("a", string("private.") + priv), e.P("pkg"), e.P("dec")) == ST_OK);
+                REQUIRE(kemEncrypt(testkeys::path("taskA", string("public.") + pub), e.P("plain"), e.P("pkg")) == ST_OK);
+                REQUIRE(kemDecrypt(testkeys::path("taskA", string("private.") + priv), e.P("pkg"), e.P("dec")) == ST_OK);
                 REQUIRE(readFile(e.P("dec"), back));
                 CHECK(back == msg);
             }

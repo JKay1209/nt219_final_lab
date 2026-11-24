@@ -52,8 +52,9 @@ if errorlevel 1 (
 
 :: Set compiler-specific variables
 if /I "%COMPILER%" == "msvc" (
-    set "BUILD_DIR = build/window_msvc"
+    set "BUILD_DIR=build/window_msvc"
     set GENERATOR=-G "Visual Studio 18 2026" -A x64
+    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER="
     if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
     set "RUNTIME_FLAG=-DCMAKE_MSVC_RUNTIME_LIBRARY=%MSVC_RUNTIME%"
@@ -68,6 +69,7 @@ if /I "%COMPILER%" == "msvc" (
 if /I "%COMPILER%"=="gcc" (
     set "BUILD_DIR=build/window_gcc"
     set GENERATOR=-G "MinGW Makefiles"
+    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=g++.exe"
     set "RUNTIME_FLAG="
     where g++.exe >nul 2>nul
@@ -81,6 +83,7 @@ if /I "%COMPILER%"=="gcc" (
 if /I "%COMPILER%"=="clang" (
     set "BUILD_DIR=build/window_clang"
     set GENERATOR=-G "MinGW Makefiles"
+    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=clang++.exe"
     set "RUNTIME_FLAG="
     where g++.exe >nul 2>nul
@@ -100,7 +103,7 @@ echo ===========================================================================
 echo.
 
 :: Configure
-echo == 1/4 Configure ==
+echo == 1/3 Configure ==
 cmake -S . -B "%BUILD_DIR%" %GENERATOR% %CMAKE_CXX_COMPILER% ^
     -DCMAKE_BUILD_TYPE=Release ^
     %RUNTIME_FLAG%
@@ -110,7 +113,7 @@ if errorlevel 1 (
 )
 
 :: Build
-echo == 2/4 Build ==
+echo == 2/3 Build ==
 cmake --build "%BUILD_DIR%" --config Release
 if errorlevel 1 (
     echo [ERROR] Build failed.
@@ -118,7 +121,7 @@ if errorlevel 1 (
 )
 
 :: Test
-echo == 3/4 Test (ctest) ==
+echo == 3/3 Test (ctest) ==
 pushd "%BUILD_DIR%"
 ctest -C Release --output-on-failure
 if errorlevel 1 (

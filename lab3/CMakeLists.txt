@@ -78,4 +78,7 @@ endif()
 
 add_executable(test_core tests/test.cpp)
 target_link_libraries(test_core PRIVATE rsa_modes Catch2::Catch2WithMain)
-add_test(NAME test_core COMMAND test_core)
+
+list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
+include(Catch)
+catch_discover_tests(test_core)

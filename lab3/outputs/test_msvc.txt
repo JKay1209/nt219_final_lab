@@ -1,0 +1,33 @@
+Test project D:/UIT/NT219_MMH/nt219_lab/lab3/build/window_msvc
+      Start  1: Task A: modular arithmetic
+ 1/14 Test  #1: Task A: modular arithmetic ........................................   Passed    0.02 sec
+      Start  2: Task A: input validation
+ 2/14 Test  #2: Task A: input validation ..........................................   Passed    0.02 sec
+      Start  3: Task B: educational parameters (p=61, q=53)
+ 3/14 Test  #3: Task B: educational parameters (p=61, q=53) .......................   Passed    0.02 sec
+      Start  4: Task B: key generation, check, convert
+ 4/14 Test  #4: Task B: key generation, check, convert ............................   Passed    0.24 sec
+      Start  5: Task C: OS2IP / I2OSP (C-T1..C-T6)
+ 5/14 Test  #5: Task C: OS2IP / I2OSP (C-T1..C-T6) ................................   Passed    0.01 sec
+      Start  6: Task C: textbook RSA key n=3233 (C-T8, C-T9)
+ 6/14 Test  #6: Task C: textbook RSA key n=3233 (C-T8, C-T9) ......................   Passed    0.01 sec
+      Start  7: Task C: raw-rsa experiments on random 512-bit key (C-T10)
+ 7/14 Test  #7: Task C: raw-rsa experiments on random 512-bit key (C-T10) .........   Passed    0.02 sec
+      Start  8: Task C: RSA-OAEP demo (C-T11)
+ 8/14 Test  #8: Task C: RSA-OAEP demo (C-T11) .....................................   Passed    0.02 sec
+      Start  9: Task D: round trip, PEM/DER matrix, fresh packages (D-T1..D-T3)
+ 9/14 Test  #9: Task D: round trip, PEM/DER matrix, fresh packages (D-T1..D-T3) ...   Passed    0.19 sec
+      Start 10: Task D: wrong key fail closed (D-T4..D-T10)
+10/14 Test #10: Task D: wrong key fail closed (D-T4..D-T10) .......................   Passed    0.14 sec
+      Start 11: Task D: existing output is not overwritten
+11/14 Test #11: Task D: existing output is not overwritten ........................   Passed    0.03 sec
+      Start 12: Task E: KEM encaps/decaps and edu interop (E-T1, E-T2)
+12/14 Test #12: Task E: KEM encaps/decaps and edu interop (E-T1, E-T2) ............   Passed    0.03 sec
+      Start 13: Task E: HKDF known answer and label separation (E-T3, E-T4)
+13/14 Test #13: Task E: HKDF known answer and label separation (E-T3, E-T4) .......   Passed    0.02 sec
+      Start 14: Task E: KEM file encryption (E-T5..E-T9)
+14/14 Test #14: Task E: KEM file encryption (E-T5..E-T9) ..........................   Passed    0.19 sec
+
+100% tests passed out of 14
+
+Total Test time (real) =   0.99 sec
