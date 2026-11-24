@@ -20,7 +20,7 @@ using namespace std;
 
 // =============== Helpers ================
 // show menu
-static void taskB::showMenu() {
+void taskB::showMenu() {
     cout << "\n================================================\n"
          << "Select mode (1-5):\n"
          << " 1: Generate educational RSA key\n"
@@ -124,7 +124,7 @@ bool taskB::rsaFromPrimes(const BIGNUM* p, const BIGNUM* q, const BIGNUM* e) {
 
 // ========== Edu RSA key ==========
 // 128 <= bits <= 1024
-bool rsaParams(const int &bits) {
+bool taskB::rsaParams(const int &bits) {
     if (bits < 128 || bits > 1024) { 
         cerr << "bit len must in [128, 1024]" << endl; 
         return false; 
@@ -328,7 +328,7 @@ bool taskB::hexDump(const string& path) {
 
 // ================== runMode ==============
 // mode 1
-static void taskB::modeEduKey() {
+void taskB::modeEduKey() {
     int bits;
     if (!readInt("Bits (128..1024): ", bits)) 
         return;
@@ -336,7 +336,7 @@ static void taskB::modeEduKey() {
 }
 
 // mode 2 
-static void taskB::modeGenKey() {
+void taskB::modeGenKey() {
     int bits;
     string dir;
     if (!readInt("Bits (2048/3072/4096): ", bits) || 
@@ -347,7 +347,7 @@ static void taskB::modeGenKey() {
 }
 
 // mode 3
-static void taskB::modeConvert() {
+void taskB::modeConvert() {
     int type, fmt;
     string in, out;
     if (!readInt("Key type (1 = public, 2 = private): ", type) ||
@@ -365,7 +365,7 @@ static void taskB::modeConvert() {
 }
 
 // mode 4
-static void taskB::modeInfo() {
+void taskB::modeInfo() {
     string pub;
     if (!readStr("Public key file: ", pub)) 
         return;
@@ -373,7 +373,7 @@ static void taskB::modeInfo() {
 }
 
 // mode 5
-static void taskB::modeCheck() {
+void taskB::modeCheck() {
     string pri, pub;
     if (!readStr("Private key file: ", pri) || 
         !readStr("Public key file: ", pub)) 

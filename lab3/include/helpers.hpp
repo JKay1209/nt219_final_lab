@@ -82,7 +82,7 @@ void printHex(const vector<unsigned char>& v);
 
 
 // ---------- Read mode ------------
-static int readMode();
-static bool readBN(const string& var, BIGNUM* out);
-static bool readInt(const char* msg, int& v);
-static bool readStr(const char* msg, string& s);
+int readMode();
+bool readBN(const string& var, BIGNUM* out);
+bool readInt(const char* msg, int& v);
+bool readStr(const char* msg, string& s);

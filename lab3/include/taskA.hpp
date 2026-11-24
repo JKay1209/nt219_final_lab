@@ -25,23 +25,23 @@ namespace taskA {
     };
 
     // ================== Helpers ====================
-    static void showMenu();
+    void showMenu();
 
-    static bool readArgs(BnEnv& e);
+    bool readArgs(BnEnv& e);
 
     // ================== Các chức năng ====================
     // mode 1-4: (a + b) mod m, (a - b) mod m, (a * b) mod m, a^b mod m
-    static void modArith(BnEnv &e, const int &mode);
+    void modArith(BnEnv &e, const int &mode);
     // mode 5: a^-1 mod m
-    static void modInverse(BnEnv& e);
+    void modInverse(BnEnv& e);
 
     // mode 6: gcd(a, b)
-    static void gcdOp(BnEnv& e);
+    void gcdOp(BnEnv& e);
 
     // mode 7: sinh số nguyên tố ngẫu nhiên len bit
-    static void genPrime(BnEnv& e);
+    void genPrime(BnEnv& e);
 
     // ================== Điều phối ====================
     // Trả về false -> exit
-    static bool runMode(BnEnv& e, int mode);
+    bool runMode(BnEnv& e, int mode);
 }

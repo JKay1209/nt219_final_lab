@@ -4,15 +4,15 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0\..\.." 
 
 :: Parse arguments
-set "COMPILER = "
-set "ACTION = "
+set "COMPILER="
+set "ACTION="
 
 :PARSE_ARGS
 if "%~1" == "" goto :DONE_PARSE
-if /I "%~1" == "msvc"  set "COMPILER = msvc"  & shift & goto :PARSE_ARGS
-if /I "%~1" == "gcc"   set "COMPILER = gcc"   & shift & goto :PARSE_ARGS
-if /I "%~1" == "clang" set "COMPILER = clang" & shift & goto :PARSE_ARGS
-if /I "%~1" == "clean" set "ACTION = clean"   & shift & goto :PARSE_ARGS
+if /I "%~1" == "msvc"  set "COMPILER=msvc"  & shift & goto :PARSE_ARGS
+if /I "%~1" == "gcc"   set "COMPILER=gcc"   & shift & goto :PARSE_ARGS
+if /I "%~1" == "clang" set "COMPILER=clang" & shift & goto :PARSE_ARGS
+if /I "%~1" == "clean" set "ACTION=clean"   & shift & goto :PARSE_ARGS
 echo [WARN] Unknown argument: %~1
 shift
 goto :PARSE_ARGS
@@ -20,7 +20,7 @@ goto :PARSE_ARGS
 :DONE_PARSE
 
 :: Defaults
-if "%COMPILER%" == "" set "COMPILER = gcc"
+if "%COMPILER%" == "" set "COMPILER=gcc"
 
 :: Handle clean action
 if /I "%ACTION%" == "clean" (
@@ -33,10 +33,10 @@ if /I "%ACTION%" == "clean" (
 )
 
 :: Validate compiler choice
-set "VALID_COMPILER = 0"
-if /I "%COMPILER%" == "msvc"   set "VALID_COMPILER = 1"
-if /I "%COMPILER%" == " gcc "  set "VALID_COMPILER = 1"
-if /I "%COMPILER%" == "clang"  set "VALID_COMPILER = 1"
+set "VALID_COMPILER=0"
+if /I "%COMPILER%" == "msvc"   set "VALID_COMPILER=1"
+if /I "%COMPILER%" == "gcc"  set "VALID_COMPILER=1"
+if /I "%COMPILER%" == "clang"  set "VALID_COMPILER=1"
 if "%VALID_COMPILER%" == "0" (
     echo [ERROR] Invalid compiler: %COMPILER%
     echo Usage: scripts\window\build_windows.bat ^<msvc^|gcc^|clang^> [clean]

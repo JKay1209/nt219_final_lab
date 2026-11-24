@@ -179,7 +179,6 @@ static int cmdRsaParams(const Args& a) {
     size_t bits = toSize(a.need("bits"), "--bits");
     if (bits < 128 || bits > 1024) throw Error("--bits must be in [128, 1024]");
     cout << "EDUCATIONAL KEY - NOT FOR USE\n";
-    // Luu y: taskB::rsaParams in ca gia tri rieng (chi hop le voi khoa giao duc <= 1024 bit).
     return fromBool(taskB::rsaParams((int)bits), ST_CRYPTO);
 }
 

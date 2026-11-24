@@ -90,7 +90,4 @@ namespace taskD {
 
     // ================= mode 6: self-test =================
     void runSelfTest();
-
-    // dispatcher
-    bool runMode(int mode);
 }

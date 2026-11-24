@@ -21,17 +21,10 @@ using namespace std;
 namespace taskB {
     // =============== Helpers ================
     // show menu
-    static void showMenu();
+    void showMenu();
 
     // gcd(e, x-1) == 1 ?
     bool coprime(const BIGNUM* e, const BIGNUM* x, BN_CTX* ctx);
-
-    // ============== File IO ===================
-    // save key 
-    bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem);
-
-    // load key
-    Key loadKey(const string& path, bool isPrivate);
 
     // ================= Calculate Params =================
     bool rsaFromPrimes(const BIGNUM* p, const BIGNUM* q, const BIGNUM* e);
@@ -61,20 +54,17 @@ namespace taskB {
 
     // ================== runMode ==============
     // mode 1
-    static void modeEduKey();
+    void modeEduKey();
 
     // mode 2 
-    static void modeGenKey();
+    void modeGenKey();
 
     // mode 3
-    static void modeConvert();
+    void modeConvert();
 
     // mode 4
-    static void modeInfo();
+    void modeInfo();
 
     // mode 5
-    static void modeCheck();
-
-    // dispatcher
-    static bool runMode(int mode);
+    void modeCheck();
 }

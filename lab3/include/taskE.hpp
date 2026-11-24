@@ -117,7 +117,4 @@ namespace taskE {
 
     // ================= mode 4: self-test =================
     void runSelfTest();
-
-    // dispatcher
-    bool runMode(int mode);
 }

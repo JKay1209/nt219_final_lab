@@ -8,7 +8,7 @@
 using namespace std;
 
 // ================== Helpers ====================
-static void taskA::showMenu() {
+void taskA::showMenu() {
     cout << "================================================\n"
          << "Select mode (1-7):\n"
          << " 1: (a + b) mod m\n"
@@ -23,7 +23,7 @@ static void taskA::showMenu() {
          << "Mode: ";
 }
 
-static bool taskA::readArgs(BnEnv& e) {
+bool taskA::readArgs(BnEnv& e) {
     return readBN("\nEnter a: ", e.a) 
         && readBN("\nEnter b: ", e.b) 
         && readBN("\nEnter m: ", e.m);
@@ -31,7 +31,7 @@ static bool taskA::readArgs(BnEnv& e) {
 
 // ================== Các chức năng ====================
 // mode 1-4: (a + b) mod m, (a - b) mod m, (a * b) mod m, a^b mod m
-static void taskA::modArith(BnEnv &e, const int &mode) {
+void taskA::modArith(BnEnv &e, const int &mode) {
     if (!readArgs(e)) 
         return;
 
@@ -63,7 +63,7 @@ static void taskA::modArith(BnEnv &e, const int &mode) {
 }
 
 // mode 5: a^-1 mod m
-static void taskA::modInverse(BnEnv& e) {
+void taskA::modInverse(BnEnv& e) {
     bool ok = true;
 
     ok = readBN("Enter a: ", e.a);
@@ -88,7 +88,7 @@ static void taskA::modInverse(BnEnv& e) {
 }
 
 // mode 6: gcd(a, b)
-static void taskA::gcdOp(BnEnv& e) {
+void taskA::gcdOp(BnEnv& e) {
     bool ok = true;
 
     ok = readBN("Enter a: ", e.a);
@@ -107,7 +107,7 @@ static void taskA::gcdOp(BnEnv& e) {
 }
 
 // mode 7: sinh số nguyên tố ngẫu nhiên len bit
-static void taskA::genPrime(BnEnv& e) {
+void taskA::genPrime(BnEnv& e) {
     int len = 0;
     cout << "Enter bit length: ";
     cin >> len;
@@ -123,7 +123,7 @@ static void taskA::genPrime(BnEnv& e) {
 
 // ================== Điều phối ====================
 // Trả về false -> exit
-static bool taskA::runMode(BnEnv& e, int mode) {
+bool taskA::runMode(BnEnv& e, int mode) {
     switch (mode) {
         case 0: return false;
         case 1:
@@ -136,18 +136,4 @@ static bool taskA::runMode(BnEnv& e, int mode) {
         default: cout << "Invalid mode!\n\n";
     }
     return true;
-}
-
-int main() {
-    taskA::BnEnv env;
-    if (!env.ok()) {
-        cerr << "Cannot create BIGNUM/BN_CTX\n";
-        return 1;
-    }
-
-    do {
-        taskA::showMenu();
-    } while (runMode(env, readMode()));
-
-    return 0;
 }

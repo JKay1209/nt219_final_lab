@@ -67,7 +67,6 @@ namespace taskC {
     bool runExperiments(const EduKey& Key);
 
     // ================= Key loading (PEM/DER, same rules as Task B) =================
-    Key loadKey(const string& path, bool isPrivate);
 
     Key genKey(int bits);
 
@@ -99,7 +98,4 @@ namespace taskC {
 
     // mode 6: oaep-demo (C-T11)
     void modeOaep();
-
-    // dispatcher
-    bool runMode(int mode);
 }

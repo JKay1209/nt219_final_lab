@@ -62,7 +62,7 @@ size_t taskE::modulusBytes(EVP_PKEY* k) {
 }
 
 // mode 1: writes private/public .pem/.der into the current directory
-bool genKeyFiles(int bits, const string& dir) {
+bool taskE::genKeyFiles(int bits, const string& dir) {
     if (bits != 2048 && bits != 3072 && bits != 4096) {
         cerr << "Bits must be 2048, 3072 or 4096\n";
         return false;
@@ -238,7 +238,7 @@ bool taskE::hkdf(const Bytes& ikm, const Bytes& salt, const Bytes& info, Bytes& 
 }
 
 // K = HKDF(Z, salt = empty, info = label || 0x00 || keyID || I2OSP(k,2) || Ckem, 32)
-bool taskE::deriveAesKey(const Bytes& Z, const Bytes& id, const Bytes& kemCt, Bytes& K, const string& label = LABEL) {
+bool taskE::deriveAesKey(const Bytes& Z, const Bytes& id, const Bytes& kemCt, Bytes& K, const string& label) {
     Bytes info(label.begin(), label.end());
     info.push_back(0x00);
     info.insert(info.end(), id.begin(), id.end());

@@ -11,8 +11,8 @@
 #include <fstream>
 #include <iostream>
 
-static const size_t MAX_OS2IP_BYTES = 1024;  
-static const size_t MAX_DEC_DIGITS  = 10000;
+const size_t MAX_OS2IP_BYTES = 1024;  
+const size_t MAX_DEC_DIGITS  = 10000;
 
 // ---------- RAII ----------
 Bn  newBn(BIGNUM* p) { return Bn(p ? p : BN_new(), BN_clear_free); }
@@ -39,7 +39,7 @@ uint64_t getBE(const unsigned char* p, int n) {
 
 // ---------- Hex ----------
 string toHex(const unsigned char* d, size_t n) {
-    static const char* h = "0123456789abcdef";
+    const char* h = "0123456789abcdef";
     string s;
     for (size_t i = 0; i < n; ++i) {
         s += h[d[i] >> 4];
@@ -52,7 +52,7 @@ string toHex(const Bytes& b) {
     return toHex(b.data(), b.size()); 
 }
 
-static int nibble(char c) {   
+int nibble(char c) {   
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -245,7 +245,7 @@ void printTest(const string& name, bool ok) {
 }
 
 // result
-static void printResult(const BIGNUM* bn) {
+void printResult(const BIGNUM* bn) {
     string dec = parseDec(bn);
     string hex = parseHex(bn);
 
@@ -258,14 +258,14 @@ static void printResult(const BIGNUM* bn) {
 }
 
 // error
-static void errorMsg(const char* msg) {
+void errorMsg(const char* msg) {
     cout << "Loi: " << msg << "\n\n";
     ERR_clear_error();
 }
 
 // print file .der -> hexdump
 void printHex(const vector<unsigned char>& v) {
-    static const char* H = "0123456789ABCDEF";
+    const char* H = "0123456789ABCDEF";
     for (size_t i = 0; i < v.size(); ++i) {
         cout << H[v[i] >> 4] << H[v[i] & 15] << " ";
         if ((i + 1) % 16 == 0 || i + 1 == v.size())
@@ -275,7 +275,7 @@ void printHex(const vector<unsigned char>& v) {
 
 // ---------- Read mode --------------
 // Đọc mode: EOF -> 0 (thoát), nhập sai -> -1
-static int readMode() {
+int readMode() {
     int mode;
     if (!(cin >> mode)) {
         if (cin.eof()) 
@@ -288,7 +288,7 @@ static int readMode() {
 }
 
 // read bignum 
-static bool readBN(const string& var, BIGNUM* out) {
+bool readBN(const string& var, BIGNUM* out) {
     string s;
     cout << var;
     if (!(cin >> s)) 
@@ -308,7 +308,7 @@ static bool readBN(const string& var, BIGNUM* out) {
 }
 
 // read int
-static bool readInt(const char* msg, int& v) {
+bool readInt(const char* msg, int& v) {
     cout << msg;
     if (cin >> v) return true;
     cin.clear();
@@ -318,7 +318,7 @@ static bool readInt(const char* msg, int& v) {
 }
 
 // read string
-static bool readStr(const char* msg, string& s) {
+bool readStr(const char* msg, string& s) {
     cout << msg;
     return static_cast<bool>(cin >> s);   
 }
