@@ -18,7 +18,6 @@ else()
   add_compile_options(-w)
 endif()
 
-# ---------- 3b. Phụ thuộc ----------
 # Dòng lệnh -DOPENSSL_ROOT_DIR=... 
 set(MY_OPENSSL_DIR_MSVC  "D:/UIT/NT219_MMH/libs/openssl-4.0.2/msvc")
 set(MY_OPENSSL_DIR_GCC   "D:/UIT/NT219_MMH/libs/openssl-4.0.2/gcc")
@@ -37,6 +36,10 @@ endif()
 find_package(OpenSSL 4.0 REQUIRED)
 find_package(Threads REQUIRED)
 enable_testing()
+
+# key directory
+set(KEYS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/keys")
+file(MAKE_DIRECTORY "${KEYS_DIR}")
 
 # ---------- 4. Thư viện lõi ----------
 # logic lõi
@@ -57,6 +60,7 @@ target_link_libraries(rsa_modes PUBLIC
 
 # include headers
 target_include_directories(rsa_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_definitions(rsa_modes PUBLIC KEYS_DIR="${KEYS_DIR}")
 
 # ---------- 5. Chương trình ----------
 add_executable(rsa_tool src/main.cpp)

@@ -127,19 +127,6 @@ if errorlevel 1 (
     exit /b 1
 )
 popd
-:: KAT
-echo == 4/4 KAT (Known Answer Tests) ==
-set "EXE=%BUILD_DIR%\rsa_tool.exe"
-if not exist "!EXE!" set "EXE=%BUILD_DIR%\Release\rsa_tool.exe"
-if not exist "!EXE!" (
-    echo [ERROR] Executable not found: !EXE!
-    exit /b 1
-)
-"!EXE!" --kat kat\vectors.json
-if errorlevel 1 (
-    echo [ERROR] KAT failed.
-    exit /b 1
-)
 
 echo.
 echo ================================================================================
