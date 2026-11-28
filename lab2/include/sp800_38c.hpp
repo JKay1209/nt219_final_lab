@@ -7,7 +7,7 @@ using namespace std;
 namespace aes_crypto::aesmodes {
     class SP_800_38C {
         private:
-            aes aes;
+            aes_crypto::aes aes;
             vector<uint8_t> key;
             static constexpr size_t BLOCK_SIZE = 16;
 

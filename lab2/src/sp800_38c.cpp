@@ -1,6 +1,8 @@
 #include "sp800_38c.hpp"
 #include <array>
 #include <random>
+#include <stdexcept>
+
 using namespace std;
 
 aes_crypto::aesmodes::SP_800_38C::SP_800_38C(const vector<uint8_t>& key) : key(key), aes(key) 

@@ -56,11 +56,11 @@ fi
 case "$COMPILER" in
     gcc)
         CXX="g++"
-        BUILD_DIR="ubuntu_gcc"
+        BUILD_DIR="build/ubuntu_gcc"
         ;;
     clang)
         CXX="clang++"
-        BUILD_DIR="ubuntu_clang"
+        BUILD_DIR="build/ubuntu_clang"
         ;;
 esac
 
