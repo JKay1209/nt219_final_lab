@@ -1,30 +1,46 @@
 #include "helpers.hpp"
 
 #include <openssl/core_names.h>
-#include <openssl/kdf.h>
-#include <openssl/params.h>
+#include <openssl/crypto.h>
+#include <openssl/err.h>
 #include <openssl/pem.h>
 #include <openssl/rand.h>
+#include <openssl/rsa.h>
 #include <openssl/x509.h>
-#include <openssl/err.h>
 
+#include <cctype>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
-#include <string_view>
 #include <iostream>
+#include <limits>
+#include <string_view>
 
-using namespace std;
+static const size_t MAX_OS2IP_BYTES = 1024;
+static const size_t MAX_DEC_DIGITS  = 10000;
+static const size_t MAX_KEY_FILE    = 1u << 20;
 
 // ---------- RAII ----------
-Bn      newBn(BIGNUM* p) { return Bn(p ? p : BN_new(), BN_clear_free); }
-Ctx     newCtx() { return Ctx(BN_CTX_new(), BN_CTX_free); }
-Key     newKey(EVP_PKEY* p) { return Key(p, EVP_PKEY_free); }
-MdCtx   newMdCtx() { return MdCtx(EVP_MD_CTX_new(), EVP_MD_CTX_free); }
-EcGroup newGroup(int nid) { return EcGroup(EC_GROUP_new_by_curve_name(nid), EC_GROUP_free); }
-EcPoint newPoint(const EC_GROUP* g) { return EcPoint(EC_POINT_new(g), EC_POINT_free); }
-Sig     newSig() { return Sig(ECDSA_SIG_new(), ECDSA_SIG_free); }
+Bn  newBn(BIGNUM* p) { return Bn(p ? p : BN_new(), BN_clear_free); }
+Ctx newCtx() { return Ctx(BN_CTX_new(), BN_CTX_free); }
+Key newKey(EVP_PKEY* p) { return Key(p, EVP_PKEY_free); }
 
-// ---------- Xoa bi mat ----------
+static int curveNid(const string& c) {
+    if (c == "P-256" || c == "prime256v1" || c == "secp256r1") return NID_X9_62_prime256v1;
+    if (c == "P-384" || c == "secp384r1") return NID_secp384r1;
+    if (c == "secp256k1") return NID_secp256k1;
+    return NID_undef;
+}
+
+Grp newGrp(const string& curve) {
+    int nid = curveNid(curve);
+    return Grp(nid == NID_undef ? nullptr : EC_GROUP_new_by_curve_name(nid), EC_GROUP_free);
+}
+
+Pt newPt(const EC_GROUP* g) { return Pt(EC_POINT_new(g), EC_POINT_free); }
+
+// ---------- Wipe secrets ----------
 Wipe::~Wipe() {
     if (!v.empty()) OPENSSL_cleanse(v.data(), v.size());
 }
@@ -44,7 +60,7 @@ uint64_t getBE(const unsigned char* p, int n) {
 
 // ---------- Hex ----------
 string toHex(const unsigned char* d, size_t n) {
-    static const char* h = "0123456789abcdef";
+    const char* h = "0123456789abcdef";
     string s;
     s.reserve(n * 2);
     for (size_t i = 0; i < n; ++i) {
@@ -54,7 +70,9 @@ string toHex(const unsigned char* d, size_t n) {
     return s;
 }
 
-string toHex(const Bytes& b) { return toHex(b.data(), b.size()); }
+string toHex(const Bytes& b) {
+    return toHex(b.data(), b.size());
+}
 
 static int nibble(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -73,7 +91,6 @@ bool fromHex(const string& s, Bytes& out, size_t maxBytes) {
         cerr << "Error: input longer than " << maxBytes << " bytes\n";
         return false;
     }
-    out.reserve(s.size() / 2);
     for (size_t i = 0; i < s.size(); i += 2) {
         int hi = nibble(s[i]), lo = nibble(s[i + 1]);
         if (hi < 0 || lo < 0) {
@@ -86,7 +103,7 @@ bool fromHex(const string& s, Bytes& out, size_t maxBytes) {
     return true;
 }
 
-// ---------- BIGNUM <-> chuoi / bytes ----------
+// ---------- BIGNUM <-> string / bytes ----------
 string parseDec(const BIGNUM* x) {
     char* s = BN_bn2dec(x);
     string r = s ? s : "";
@@ -94,13 +111,15 @@ string parseDec(const BIGNUM* x) {
     return r;
 }
 
-string parseHex(const BIGNUM* x) {
-    char* s = BN_bn2hex(x);
-    string r = s ? string("0x") + s : "";
-    OPENSSL_free(s);
-    return r;
+string parseHex(const BIGNUM* bn) {
+    char* str = BN_bn2hex(bn);
+    string res = str ? str : "";
+    res = "0x" + res;
+    OPENSSL_free(str);
+    return res;
 }
 
+// decimal string -> BIGNUM (strict, non-negative)
 bool parseStr2Dec(const string& s, Bn& out) {
     if (s.empty() || s.size() > MAX_DEC_DIGITS || s.find_first_not_of("0123456789") != string::npos) {
         cerr << "Error: only non-negative decimal integer (<= " << MAX_DEC_DIGITS << " digits)\n";
@@ -117,31 +136,98 @@ bool parseStr2Dec(const string& s, Bn& out) {
     return true;
 }
 
-Bn os2ip(const Bytes& m) {
-    return Bn(BN_bin2bn(m.data(), static_cast<int>(m.size()), nullptr), BN_clear_free);
+// hex string (optional 0x prefix) -> BIGNUM (strict, non-negative)
+bool parseStr2Hex(const string& in, Bn& out) {
+    string s = in;
+    if (s.size() >= 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) s = s.substr(2);
+    if (s.empty() || s.size() > 2 * MAX_OS2IP_BYTES) {
+        cerr << "Error: empty or too long hex integer\n";
+        return false;
+    }
+    for (char ch : s)
+        if (nibble(ch) < 0) {
+            cerr << "Error: non-hex character\n";
+            return false;
+        }
+    BIGNUM* raw = nullptr;
+    int used = BN_hex2bn(&raw, s.c_str());
+    if (used == 0 || static_cast<size_t>(used) != s.size()) {
+        BN_clear_free(raw);
+        cerr << "Error: cannot convert hex into BIGNUM\n";
+        return false;
+    }
+    out.reset(raw);
+    return true;
 }
 
-bool i2osp(const BIGNUM* x, size_t len, Bytes& m) {
-    m.clear();
-    if (BN_is_negative(x)) return false;
-    if (len == 0) return BN_is_zero(x);
-    m.assign(len, 0);
-    if (BN_bn2binpad(x, m.data(), static_cast<int>(len)) < 0) {   // x >= 256^len
-        m.clear();
+bool parseHex2Bytes(const string& s, Bytes& out) {
+    out.clear();
+    if (s == "-")
+        return true;
+    if (s.size() % 2 != 0) {
+        cerr << "Error: odd-length hex string\n";
+        return false;
+    }
+    if (s.size() / 2 > MAX_OS2IP_BYTES) {
+        cerr << "Error: input longer than " << MAX_OS2IP_BYTES << " bytes\n";
+        return false;
+    }
+    for (char ch : s) {
+        if (!isxdigit(static_cast<unsigned char>(ch))) {
+            cerr << "Error: non-hex character\n";
+            return false;
+        }
+    }
+    for (size_t i = 0; i < s.size(); i += 2)
+        out.push_back(static_cast<unsigned char>(strtoul(s.substr(i, 2).c_str(), nullptr, 16)));
+    return true;
+}
+
+// OS2IP: big-endian bytes -> BIGNUM
+Bn bytes2bn(const Bytes& b) {
+    return Bn(BN_bin2bn(b.data(), static_cast<int>(b.size()), nullptr), BN_clear_free);
+}
+
+// I2OSP: fixed width, never truncates (false if x < 0 or x >= 256^len)
+bool bn2bytes(const BIGNUM* x, size_t len, Bytes& out) {
+    out.clear();
+    if (!x || BN_is_negative(x))
+        return false;
+    if (len == 0)
+        return BN_is_zero(x);
+    out.assign(len, 0);
+    if (BN_bn2binpad(x, out.data(), static_cast<int>(len)) < 0) {
+        out.clear();
         return false;
     }
     return true;
 }
 
-bool ctEq(const Bytes& a, const Bytes& b) {
+// uniform random in [0, limit)
+bool randBn(const BIGNUM* limit, Bn& out) {
+    if (!limit || BN_is_zero(limit) || BN_is_negative(limit))
+        return false;
+    Bn r = newBn();
+    if (!r || !BN_rand_range(G(r), limit)) {
+        ERR_clear_error();
+        return false;
+    }
+    out = std::move(r);
+    return true;
+}
+
+// ---------- Compare ----------
+bool ctEqual(const Bytes& a, const Bytes& b) {
     return a.size() == b.size() && (a.empty() || CRYPTO_memcmp(a.data(), b.data(), a.size()) == 0);
 }
 
 // ---------- File ----------
 bool readFile(const string& path, Bytes& b, size_t maxBytes) {
     error_code ec;
-    uint64_t sz = filesystem::file_size(path, ec);
-    if (ec || sz > maxBytes) return false;
+    if (maxBytes != static_cast<size_t>(-1)) {
+        auto sz = filesystem::file_size(path, ec);
+        if (ec || sz > maxBytes) return false;
+    }
     ifstream f(path, ios::binary);
     if (!f) return false;
     b.assign((istreambuf_iterator<char>(f)), istreambuf_iterator<char>());
@@ -165,161 +251,133 @@ void removeFile(const string& p) {
     filesystem::remove(p, ec);
 }
 
-
 void setPrivatePerms(const string& path) {
     error_code ec;
     filesystem::permissions(path, filesystem::perms::owner_read | filesystem::perms::owner_write,
                             filesystem::perm_options::replace, ec);
 }
 
-// ---------- Thuat toan khoa ----------
-const char* algName(Alg a) {
-    switch (a) {
-        case Alg::RSA:       return "RSA";
-        case Alg::P256:      return "P-256";
-        case Alg::P384:      return "P-384";
-        case Alg::Secp256k1: return "secp256k1";
-        case Alg::X25519:    return "X25519";
-        case Alg::Ed25519:   return "Ed25519";
-        case Alg::Ed448:     return "Ed448";
-        default:             return "unknown";
+// ---------- Hash ----------
+Bytes digest(const EVP_MD* md, const unsigned char* d, size_t n) {
+    Bytes out(EVP_MAX_MD_SIZE);
+    unsigned int len = 0;
+    if (!md || !EVP_Digest(d, n, out.data(), &len, md, nullptr)) {
+        ERR_clear_error();
+        return Bytes();
     }
+    out.resize(len);
+    return out;
 }
 
-bool algFromName(const string& s, Alg& a, int* rsaBits) {
-    if (s == "rsa-2048" || s == "rsa-3072" || s == "rsa-4096") {
-        a = Alg::RSA;
-        if (rsaBits) *rsaBits = stoi(s.substr(4));
-        return true;
-    }
-    if (s == "P-256")      { a = Alg::P256;      return true; }
-    if (s == "P-384")      { a = Alg::P384;      return true; }
-    if (s == "secp256k1")  { a = Alg::Secp256k1; return true; }
-    if (s == "X25519")     { a = Alg::X25519;    return true; }
-    if (s == "Ed25519")    { a = Alg::Ed25519;   return true; }
-    if (s == "Ed448")      { a = Alg::Ed448;     return true; }
-    return false;
+Bytes digest(const EVP_MD* md, const Bytes& b) {
+    return digest(md, b.data(), b.size());
 }
 
-Alg keyAlg(EVP_PKEY* k) {
-    if (!k) return Alg::Unknown;
-    if (EVP_PKEY_is_a(k, "RSA"))     return Alg::RSA;
-    if (EVP_PKEY_is_a(k, "X25519"))  return Alg::X25519;
-    if (EVP_PKEY_is_a(k, "ED25519")) return Alg::Ed25519;
-    if (EVP_PKEY_is_a(k, "ED448"))   return Alg::Ed448;
-    if (EVP_PKEY_is_a(k, "EC")) {
-        char name[64];
-        size_t len = 0;
-        if (!EVP_PKEY_get_group_name(k, name, sizeof name, &len)) {
-            ERR_clear_error();
-            return Alg::Unknown;
-        }
-        string s(name);
-        if (s == "prime256v1" || s == "P-256")   return Alg::P256;
-        if (s == "secp384r1"  || s == "P-384")   return Alg::P384;
-        if (s == "secp256k1")                    return Alg::Secp256k1;
-    }
-    return Alg::Unknown;
-}
-
-bool isEcAlg(Alg a) { return a == Alg::P256 || a == Alg::P384 || a == Alg::Secp256k1; }
-
-int curveNid(Alg a) {
-    switch (a) {
-        case Alg::P256:      return NID_X9_62_prime256v1;
-        case Alg::P384:      return NID_secp384r1;
-        case Alg::Secp256k1: return NID_secp256k1;
-        default:             return 0;
-    }
-}
-
-int securityBits(Alg a, int rsaBits) {
-    switch (a) {
-        case Alg::RSA:       return rsaBits >= 4096 ? 152 : rsaBits >= 3072 ? 128 : rsaBits >= 2048 ? 112 : 0;
-        case Alg::P256:
-        case Alg::Secp256k1:
-        case Alg::X25519:
-        case Alg::Ed25519:   return 128;
-        case Alg::P384:      return 192;
-        case Alg::Ed448:     return 224;
-        default:             return 0;
-    }
-}
-
-// OpenSSL 3.0 van bao "prime256v1" cho khoa mang explicit parameters bang P-256,
-// nen phai doc co EC_DECODED_FROM_EXPLICIT_PARAMS (B-V1)
-bool isNamedCurve(EVP_PKEY* k) {
-    int v = 0;
-    bool explicitParams = EVP_PKEY_get_int_param(k, OSSL_PKEY_PARAM_EC_DECODED_FROM_EXPLICIT_PARAMS, &v) == 1 && v == 1;
-    ERR_clear_error();
-    return !explicitParams;
-}
-
-static bool runCheck(EVP_PKEY* k, int (*fn)(EVP_PKEY_CTX*)) {
-    PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, k, nullptr), EVP_PKEY_CTX_free);
-    bool ok = c && fn(G(c)) == 1;
-    ERR_clear_error();
-    return ok;
-}
-
-bool checkKey(EVP_PKEY* k, bool isPrivate) {
-    Alg a = keyAlg(k);
-    if (a == Alg::Unknown) {
-        cerr << "Unsupported key algorithm or curve\n";
-        return false;
-    }
-    if (isEcAlg(a) && !isNamedCurve(k)) {
-        cerr << "Explicit curve parameters are not accepted (named curves only)\n";
-        return false;
-    }
-    if (a == Alg::RSA && EVP_PKEY_get_bits(k) < 2048) {
-        cerr << "RSA key must be at least 2048 bits\n";
-        return false;
-    }
-    if (!runCheck(k, EVP_PKEY_public_check)) {
-        cerr << "Public key check failed\n";
-        return false;
-    }
-    if (isPrivate && !runCheck(k, EVP_PKEY_private_check)) {
-        cerr << "Private key check failed\n";
-        return false;
-    }
-    return true;
-}
-
-Key genKey(Alg a, int bits) {
-    EVP_PKEY* raw = nullptr;
-    switch (a) {
-        case Alg::RSA:
-            if (bits != 2048 && bits != 3072 && bits != 4096) {
-                cerr << "RSA bits must be 2048, 3072 or 4096\n";
-                return newKey();
-            }
-            raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", static_cast<size_t>(bits));
-            break;
-        case Alg::P256:      raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "P-256"); break;
-        case Alg::P384:      raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "P-384"); break;
-        case Alg::Secp256k1: raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "secp256k1"); break;
-        case Alg::X25519:    raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "X25519"); break;
-        case Alg::Ed25519:   raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "ED25519"); break;
-        case Alg::Ed448:     raw = EVP_PKEY_Q_keygen(nullptr, nullptr, "ED448"); break;
-        default:             break;
-    }
-    if (!raw) ERR_print_errors_fp(stderr);
-    return newKey(raw);
-}
-
-bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
-    if (isPrivate) {                                  // tao file 0600 truoc khi ghi bi mat
-        { ofstream touch(path, ios::binary | ios::trunc); }
-        setPrivatePerms(path);
-    }
-    Bio bio(BIO_new_file(path.c_str(), "wb"), BIO_free_all);
-    if (!bio) {
-        cerr << "Cannot save file: " << path << endl;
+bool hashFile(const string& path, const EVP_MD* md, Bytes& out) {
+    out.clear();
+    ifstream in(path, ios::binary);
+    if (!in || !md) return false;
+    MdCtx c(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+    if (!c || EVP_DigestInit_ex(G(c), md, nullptr) != 1) {
         ERR_clear_error();
         return false;
     }
+    Bytes buf(64 * 1024);
+    while (in) {
+        in.read(reinterpret_cast<char*>(buf.data()), static_cast<streamsize>(buf.size()));
+        streamsize got = in.gcount();
+        if (got > 0 && EVP_DigestUpdate(G(c), buf.data(), static_cast<size_t>(got)) != 1) {
+            ERR_clear_error();
+            return false;
+        }
+    }
+    if (!in.eof()) return false;                       // read error
+    out.assign(EVP_MAX_MD_SIZE, 0);
+    unsigned int len = 0;
+    if (EVP_DigestFinal_ex(G(c), out.data(), &len) != 1) {
+        ERR_clear_error();
+        out.clear();
+        return false;
+    }
+    out.resize(len);
+    return true;
+}
+
+// ----------- Key -----------
+string keyAlg(EVP_PKEY* k) {
+    if (!k) return "";
+    if (EVP_PKEY_is_a(k, "RSA")) return "rsa-" + to_string(EVP_PKEY_get_bits(k));
+    if (EVP_PKEY_is_a(k, "X25519")) return "X25519";
+    if (EVP_PKEY_is_a(k, "ED25519")) return "Ed25519";
+    if (EVP_PKEY_is_a(k, "ED448")) return "Ed448";
+    if (EVP_PKEY_is_a(k, "EC")) {
+        char name[64];
+        size_t l = 0;
+        if (!EVP_PKEY_get_group_name(k, name, sizeof name, &l)) {
+            ERR_clear_error();
+            return "";
+        }
+        switch (curveNid(name)) {
+            case NID_X9_62_prime256v1: return "P-256";
+            case NID_secp384r1:        return "P-384";
+            case NID_secp256k1:        return "secp256k1";
+        }
+    }
+    return "";
+}
+
+bool checkKey(EVP_PKEY* k) {
+    string alg = keyAlg(k);
+    if (alg.empty()) {
+        cerr << "Unsupported key algorithm or curve\n";
+        return false;
+    }
+    if (EVP_PKEY_is_a(k, "EC")) {                      // named curve only (G9)
+        int explicitParams = 1;
+        if (!EVP_PKEY_get_int_param(k, OSSL_PKEY_PARAM_EC_DECODED_FROM_EXPLICIT_PARAMS, &explicitParams) ||
+            explicitParams != 0) {
+            ERR_clear_error();
+            cerr << "Key uses explicit curve parameters (rejected)\n";
+            return false;
+        }
+    }
+    if (EVP_PKEY_is_a(k, "RSA") && EVP_PKEY_get_bits(k) < 2048) {
+        cerr << "Key must be at least 2048 bits\n";
+        return false;
+    }
+    PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, k, nullptr), EVP_PKEY_CTX_free);
+    bool ok = c && EVP_PKEY_public_check(G(c)) == 1;
+    ERR_clear_error();
+    if (!ok) cerr << "Public key validation failed\n";
+    return ok;
+}
+
+Key generateKey(const string& alg) {
+    Key key(nullptr, EVP_PKEY_free);
+    EVP_PKEY* k = nullptr;
+    if (alg == "rsa-2048" || alg == "rsa-3072" || alg == "rsa-4096")
+        k = EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", static_cast<size_t>(stoi(alg.substr(4))));
+    else if (alg == "P-256" || alg == "P-384" || alg == "secp256k1")
+        k = EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", alg.c_str());
+    else if (alg == "X25519" || alg == "Ed25519" || alg == "Ed448")
+        k = EVP_PKEY_Q_keygen(nullptr, nullptr, alg.c_str());
+    else
+        cerr << "Unknown algorithm: " << alg << endl;
+    if (!k) {
+        ERR_clear_error();
+        return key;
+    }
+    key.reset(k);
+    return key;
+}
+
+bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
+    Bio bio(BIO_new_file(path.c_str(), "wb"), BIO_free_all);
+    if (!bio) {
+        cerr << "Cannot save file: " << path << endl;
+        return false;
+    }
+    if (isPrivate) setPrivatePerms(path);              // restrict before the secret is written
     int ok;
     if (isPrivate)
         ok = pem ? PEM_write_bio_PKCS8PrivateKey(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr)
@@ -333,8 +391,62 @@ bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
     return true;
 }
 
-Key loadKey(const string& path, bool isPrivate) {
-    Key key = newKey();
+bool saveKeyFiles(const string& dir, EVP_PKEY* key) {
+    error_code ec;
+    filesystem::path base = dir.empty() ? filesystem::current_path(ec) : filesystem::path(dir);
+    filesystem::create_directories(base, ec);
+    if (ec) {
+        cerr << "Cannot create directory: " << base.string() << endl;
+        return false;
+    }
+    bool ok = saveKey((base / "private.pem").string(), key, true, true) &&
+              saveKey((base / "private.der").string(), key, true, false) &&
+              saveKey((base / "public.pem").string(), key, false, true) &&
+              saveKey((base / "public.der").string(), key, false, false);
+    if (ok) {
+        cout << "-- Saved in: " << base.string() << " --\n";
+        for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
+            cout << "   " << (base / f).string() << "\n";
+    }
+    return ok;
+}
+
+// PEM -> DER: exact label, no headers (so no encrypted PEM), nothing but whitespace after the block
+static bool pemToDer(const Bytes& raw, const char* label, Bytes& der) {
+    Bio bio(BIO_new_mem_buf(raw.data(), static_cast<int>(raw.size())), BIO_free_all);
+    if (!bio) return false;
+    char *name = nullptr, *hdr = nullptr;
+    unsigned char* data = nullptr;
+    long n = 0;
+    if (!PEM_read_bio(G(bio), &name, &hdr, &data, &n)) {
+        ERR_clear_error();
+        return false;
+    }
+    bool ok = name && hdr && strcmp(name, label) == 0 && hdr[0] == '\0' && n > 0;
+    if (ok) der.assign(data, data + n);
+    OPENSSL_cleanse(data, static_cast<size_t>(n));
+    OPENSSL_free(name);
+    OPENSSL_free(hdr);
+    OPENSSL_free(data);
+    if (!ok) return false;
+
+    size_t rest = BIO_ctrl_pending(G(bio));
+    if (rest > 0) {
+        Bytes tail(rest);
+        int got = BIO_read(G(bio), tail.data(), static_cast<int>(rest));
+        if (got < 0) return false;
+        for (int i = 0; i < got; ++i)
+            if (!isspace(tail[static_cast<size_t>(i)])) {
+                OPENSSL_cleanse(der.data(), der.size());
+                der.clear();
+                return false;                          // trailing data
+            }
+    }
+    return true;
+}
+
+Key loadKey(const string& path, bool isPrivate, const char* onlyAlg) {
+    Key key(nullptr, EVP_PKEY_free);
     Bytes raw;
     if (!readFile(path, raw, MAX_KEY_FILE) || raw.empty()) {
         cerr << "Cannot read key file (missing, empty or too big): " << path << endl;
@@ -342,34 +454,32 @@ Key loadKey(const string& path, bool isPrivate) {
     }
     Wipe w{raw};
 
-    EVP_PKEY* k = nullptr;
+    Bytes der;
+    Wipe wd{der};
     string_view sv(reinterpret_cast<const char*>(raw.data()), raw.size());
     if (sv.find("-----BEGIN") != string_view::npos) {
-        // nhan PEM phai dung: PKCS#8 / SPKI
-        const char* label = isPrivate ? "-----BEGIN PRIVATE KEY-----" : "-----BEGIN PUBLIC KEY-----";
-        if (sv.find(label) == string_view::npos) {
-            cerr << "Unexpected PEM label (expected " << label << ")\n";
+        if (!pemToDer(raw, isPrivate ? "PRIVATE KEY" : "PUBLIC KEY", der)) {
+            cerr << "Invalid PEM (wrong label, headers or trailing data)\n";
             return key;
         }
-        Bio bio(BIO_new_mem_buf(raw.data(), static_cast<int>(raw.size())), BIO_free_all);
-        if (bio)
-            k = isPrivate ? PEM_read_bio_PrivateKey(G(bio), nullptr, nullptr, nullptr)
-                          : PEM_read_bio_PUBKEY(G(bio), nullptr, nullptr, nullptr);
     } else {
-        const unsigned char* p = raw.data();
-        if (isPrivate) {
-            PKCS8_PRIV_KEY_INFO* info = d2i_PKCS8_PRIV_KEY_INFO(nullptr, &p, static_cast<long>(raw.size()));
-            if (info) {
-                k = EVP_PKCS82PKEY(info);
-                PKCS8_PRIV_KEY_INFO_free(info);
-            }
-        } else {
-            k = d2i_PUBKEY(nullptr, &p, static_cast<long>(raw.size()));
+        der = raw;
+    }
+
+    EVP_PKEY* k = nullptr;
+    const unsigned char* p = der.data();
+    if (isPrivate) {
+        PKCS8_PRIV_KEY_INFO* info = d2i_PKCS8_PRIV_KEY_INFO(nullptr, &p, static_cast<long>(der.size()));
+        if (info) {
+            k = EVP_PKCS82PKEY(info);
+            PKCS8_PRIV_KEY_INFO_free(info);
         }
-        if (k && p != raw.data() + raw.size()) {      // con du lieu sau doi tuong DER
-            EVP_PKEY_free(k);
-            k = nullptr;
-        }
+    } else {
+        k = d2i_PUBKEY(nullptr, &p, static_cast<long>(der.size()));
+    }
+    if (k && p != der.data() + der.size()) {           // data after the DER object
+        EVP_PKEY_free(k);
+        k = nullptr;
     }
     if (!k) {
         cerr << "Cannot parse key\n";
@@ -377,34 +487,14 @@ Key loadKey(const string& path, bool isPrivate) {
         return key;
     }
     key.reset(k);
-    if (!checkKey(G(key), isPrivate)) key.reset();
-    return key;
-}
 
-int writeKeyFiles(const string& dir, EVP_PKEY* key, bool force) {
-    error_code ec;
-    filesystem::path base = dir.empty() ? filesystem::path(".") : filesystem::path(dir);
-    filesystem::create_directories(base, ec);
-    if (ec) {
-        cerr << "Cannot create directory: " << base.string() << endl;
-        return ST_IO;
+    if (onlyAlg && !EVP_PKEY_is_a(G(key), onlyAlg)) {
+        cerr << "This is NOT an " << onlyAlg << " key\n";
+        key.reset();
+    } else if (!checkKey(G(key))) {
+        key.reset();
     }
-    const char* names[4] = {"private.pem", "private.der", "public.pem", "public.der"};
-    for (const char* f : names) {
-        string p = (base / f).string();
-        if (force) removeFile(p);
-        else if (fileExists(p)) {
-            cerr << "Refusing to overwrite " << p << " (use --force)\n";
-            return ST_IO;
-        }
-    }
-    bool ok = saveKey((base / names[0]).string(), key, true, true) &&
-              saveKey((base / names[1]).string(), key, true, false) &&
-              saveKey((base / names[2]).string(), key, false, true) &&
-              saveKey((base / names[3]).string(), key, false, false);
-    if (ok)
-        for (const char* f : names) cout << "   " << (base / f).string() << "\n";
-    return ok ? ST_OK : ST_IO;
+    return key;
 }
 
 Bytes spkiDer(EVP_PKEY* key) {
@@ -422,135 +512,77 @@ Bytes spkiDer(EVP_PKEY* key) {
     return der;
 }
 
-Bytes keyId(EVP_PKEY* key) {
+Bytes keyIdBytes(EVP_PKEY* key) {
     Bytes der = spkiDer(key);
     return der.empty() ? Bytes() : digest(EVP_sha256(), der);
 }
 
-string keyIdHex(EVP_PKEY* key) { return toHex(keyId(key)); }
+string keyIdHex(EVP_PKEY* key) {
+    return toHex(keyIdBytes(key));
+}
 
-// ---------- Hash, ngau nhien ----------
-Bytes digest(const EVP_MD* md, const Bytes& data) {
-    Bytes out(EVP_MAX_MD_SIZE);
-    unsigned int len = 0;
-    if (!EVP_Digest(data.data(), data.size(), out.data(), &len, md, nullptr)) {
+// ---------- EC points (SEC 1) ----------
+Bytes pointToBytes(const EC_GROUP* g, const EC_POINT* p, bool compressed) {
+    if (EC_POINT_is_at_infinity(g, p)) return Bytes{0x00};
+    point_conversion_form_t f = compressed ? POINT_CONVERSION_COMPRESSED : POINT_CONVERSION_UNCOMPRESSED;
+    Ctx ctx = newCtx();
+    size_t n = EC_POINT_point2oct(g, p, f, nullptr, 0, G(ctx));
+    if (n == 0) {
         ERR_clear_error();
         return Bytes();
     }
-    out.resize(len);
+    Bytes out(n);
+    if (EC_POINT_point2oct(g, p, f, out.data(), n, G(ctx)) != n) {
+        ERR_clear_error();
+        return Bytes();
+    }
     return out;
 }
 
-bool hashFile(const string& path, const EVP_MD* md, Bytes& out) {
-    out.clear();
-    ifstream f(path, ios::binary);
-    if (!f) return false;
-    MdCtx c = newMdCtx();
-    if (!c || EVP_DigestInit_ex(G(c), md, nullptr) != 1) {
+// EC_POINT_oct2point checks length, prefix, coordinates < p and that the point is on the curve
+bool pointFromBytes(const EC_GROUP* g, const Bytes& in, Pt& out) {
+    Pt p = newPt(g);
+    Ctx ctx = newCtx();
+    if (!p || in.empty() || !EC_POINT_oct2point(g, G(p), in.data(), in.size(), G(ctx))) {
         ERR_clear_error();
         return false;
     }
-    Bytes buf(CHUNK);
-    while (f) {
-        f.read(reinterpret_cast<char*>(buf.data()), static_cast<streamsize>(buf.size()));
-        streamsize n = f.gcount();
-        if (n > 0 && EVP_DigestUpdate(G(c), buf.data(), static_cast<size_t>(n)) != 1) {
-            ERR_clear_error();
-            return false;
-        }
-    }
-    if (!f.eof()) return false;                       // loi doc, khong phai het file
-    out.assign(EVP_MAX_MD_SIZE, 0);
-    unsigned int len = 0;
-    if (EVP_DigestFinal_ex(G(c), out.data(), &len) != 1) {
-        ERR_clear_error();
-        out.clear();
-        return false;
-    }
-    out.resize(len);
+    out = std::move(p);
     return true;
 }
 
+// ---------- Random ----------
 Bytes randBytes(size_t n) {
     Bytes b(n);
-    if (n > 0 && RAND_bytes(b.data(), static_cast<int>(n)) != 1) {
-        ERR_clear_error();
-        b.clear();
-    }
+    if (n > 0 && RAND_bytes(b.data(), static_cast<int>(n)) != 1) b.clear();
     return b;
 }
 
-// ---------- HKDF-SHA256 ----------
-bool hkdf(const Bytes& ikm, const Bytes& salt, const Bytes& info, Bytes& okm) {
-    unique_ptr<EVP_KDF, decltype(&EVP_KDF_free)> kdf(EVP_KDF_fetch(nullptr, "HKDF", nullptr), EVP_KDF_free);
-    unique_ptr<EVP_KDF_CTX, decltype(&EVP_KDF_CTX_free)> c(kdf ? EVP_KDF_CTX_new(G(kdf)) : nullptr, EVP_KDF_CTX_free);
-    if (!c) {
-        ERR_clear_error();
-        return false;
-    }
-    char digestName[] = "SHA256";
-    OSSL_PARAM params[5];
-    int i = 0;
-    params[i++] = OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, digestName, 0);
-    params[i++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, const_cast<unsigned char*>(ikm.data()), ikm.size());
-    if (!salt.empty())                                // salt rong: HKDF dung chuoi byte 0
-        params[i++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_SALT, const_cast<unsigned char*>(salt.data()), salt.size());
-    params[i++] = OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, const_cast<unsigned char*>(info.data()), info.size());
-    params[i] = OSSL_PARAM_construct_end();
-    bool ok = EVP_KDF_derive(G(c), okm.data(), okm.size(), params) == 1;
-    ERR_clear_error();
-    return ok;
-}
-
-// ---------- AES-256-GCM streaming ----------
-int gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes& H,
-        istream& in, uint64_t len, ostream& out, unsigned char* tag) {
-    CCtx c(EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free);
-    int n = 0;
-    if (!c || EVP_CipherInit_ex2(G(c), EVP_aes_256_gcm(), K.data(), nonce, enc ? 1 : 0, nullptr) != 1 ||
-        EVP_CipherUpdate(G(c), nullptr, &n, H.data(), static_cast<int>(H.size())) != 1) {   // AAD
-        ERR_clear_error();
-        return ST_INTERNAL;
-    }
-
-    Bytes ibuf(CHUNK), obuf(CHUNK + 16);
-    Wipe w1{ibuf}, w2{obuf};
-    for (uint64_t done = 0; done < len;) {
-        size_t want = static_cast<size_t>(min<uint64_t>(CHUNK, len - done));
-        in.read(reinterpret_cast<char*>(ibuf.data()), static_cast<streamsize>(want));
-        if (static_cast<size_t>(in.gcount()) != want)
-            return ST_IO;
-        if (EVP_CipherUpdate(G(c), obuf.data(), &n, ibuf.data(), static_cast<int>(want)) != 1) {
-            ERR_clear_error();
-            return ST_INTERNAL;
-        }
-        out.write(reinterpret_cast<const char*>(obuf.data()), n);
-        done += want;
-    }
-
-    if (!enc && EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_SET_TAG, static_cast<int>(TAG_LEN), tag) != 1)
-        return ST_INTERNAL;
-    if (EVP_CipherFinal_ex(G(c), obuf.data(), &n) != 1) {          // khi giai ma: kiem tra tag
-        ERR_clear_error();
-        return enc ? ST_INTERNAL : ST_CRYPTO;
-    }
-    if (enc && EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_GET_TAG, static_cast<int>(TAG_LEN), tag) != 1)
-        return ST_INTERNAL;
-    return ST_OK;
-}
-
-// ---------- In ket qua ----------
+// ---------- Print ----------
 void printTest(const string& name, bool ok) {
     cout << "[" << (ok ? "PASS" : "FAIL") << "] " << name << "\n";
 }
 
+void printResult(const BIGNUM* bn) {
+    string dec = parseDec(bn);
+    string hex = parseHex(bn);
+
+    if (dec.empty() || hex.empty()) {
+        cout << "Error: cannot print result!\n";
+        return;
+    }
+    cout << "\nResult (dec): " << dec << endl;
+    cout << "\nResult (hex): " << hex;
+}
+
 void errorMsg(const char* msg) {
-    cerr << "Error: " << msg << "\n";
+    cout << "Loi: " << msg << "\n\n";
     ERR_clear_error();
 }
 
-void printHex(const Bytes& v) {
-    static const char* H = "0123456789ABCDEF";
+// hexdump, 16 bytes per line
+void printHex(const vector<unsigned char>& v) {
+    const char* H = "0123456789ABCDEF";
     for (size_t i = 0; i < v.size(); ++i) {
         cout << H[v[i] >> 4] << H[v[i] & 15] << " ";
         if ((i + 1) % 16 == 0 || i + 1 == v.size())
@@ -558,17 +590,8 @@ void printHex(const Bytes& v) {
     }
 }
 
-bool TestCounter::check(const string& name, bool ok) {
-    printTest(name, ok);
-    (ok ? pass : fail)++;
-    return ok;
-}
-
-void TestCounter::summary() const {
-    cout << "\nSummary: " << pass << " passed, " << fail << " failed\n";
-}
-
-// ---------- Doc input ----------
+// ---------- Read mode --------------
+// EOF -> 0 (exit), invalid input -> -1
 int readMode() {
     int mode;
     if (!(cin >> mode)) {
@@ -586,12 +609,14 @@ bool readBN(const string& var, BIGNUM* out) {
     cout << var;
     if (!(cin >> s))
         return false;
-    if (s.empty() || s.size() > MAX_DEC_DIGITS || s.find_first_not_of("0123456789") != string::npos) {
-        cout << "Error: only non-negative integer!\n";
+
+    if (s.empty() || s.find_first_not_of("0123456789") != string::npos) {
+        cout << "Error: only none negative integer!\n";
         return false;
     }
-    int used = BN_dec2bn(&out, s.c_str());
-    if (used == 0 || static_cast<size_t>(used) != s.size()) {
+
+    int temp = BN_dec2bn(&out, s.c_str());
+    if (temp == 0 || s.size() > MAX_DEC_DIGITS || static_cast<size_t>(temp) != s.size()) {
         cout << "Error: cannot convert decimal into BIGNUM!\n";
         return false;
     }
