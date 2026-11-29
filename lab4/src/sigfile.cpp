@@ -1,4 +1,5 @@
 #include "sigfile.hpp"
+#include "ecdsa.hpp"
 #include "rsa_sig.hpp"
 
 #include <openssl/crypto.h>
@@ -29,23 +30,46 @@ namespace sigfile {
         const char LABEL[] = "LAB03-SIG-v1";
         const size_t HDR = 42, MAX_SIG = 65535;
 
-        // ---- extension points for Tasks E and F ----
+        // curve name for the ECDSA algorithm IDs (matches keyAlg()'s canonical names)
+        const char* ecdsaCurve(unsigned char id) {
+            switch (id) {
+                case 0x11: return "P-256";
+                case 0x12: return "P-384";
+                case 0x13: return "secp256k1";
+                default: return nullptr;
+            }
+        }
+
+        // ---- extension points for Task F (EdDSA) ----
         // sign: ST_OK, ST_USAGE (not implemented yet) or ST_INTERNAL
         int signDispatch(const Alg& a, EVP_PKEY* priv, const Bytes& tbs, Bytes& sig) {
             switch (a.id) {
                 case 0x01: return rsa_sig::signEvp(priv, false, tbs, sig) ? ST_OK : ST_INTERNAL;
                 case 0x02: return rsa_sig::signEvp(priv, true, tbs, sig) ? ST_OK : ST_INTERNAL;
+                case 0x11:
+                case 0x12:
+                case 0x13:
+                    return ecdsa::signEvp(priv, ecdsaCurve(a.id), tbs, sig) ? ST_OK : ST_INTERNAL;
                 default:
-                    cerr << "ERROR: " << a.name << " is implemented in Task E/F\n";
+                    cerr << "ERROR: " << a.name << " is implemented in Task F\n";
                     return ST_USAGE;
             }
         }
 
         // verify: 1 valid, 0 invalid, -1 algorithm not implemented yet
-        int verifyDispatch(const Alg& a, EVP_PKEY* pub, const Bytes& tbs, const Bytes& sig) {
+        // strict only affects ECDSA (E-F2): a high-s signature is rejected instead of warned about.
+        int verifyDispatch(const Alg& a, EVP_PKEY* pub, const Bytes& tbs, const Bytes& sig, bool strict) {
             switch (a.id) {
                 case 0x01: return rsa_sig::verifyEvp(pub, false, tbs, sig) ? 1 : 0;
                 case 0x02: return rsa_sig::verifyEvp(pub, true, tbs, sig) ? 1 : 0;
+                case 0x11:
+                case 0x12:
+                case 0x13: {
+                    bool highS = false;
+                    bool ok = ecdsa::verifyEvp(pub, ecdsaCurve(a.id), tbs, sig, strict, highS);
+                    if (ok && highS) cerr << "WARNING: high-s (malleable) signature accepted; re-run with --strict to reject it\n";
+                    return ok ? 1 : 0;
+                }
                 default: return -1;
             }
         }
@@ -151,7 +175,10 @@ namespace sigfile {
         if (rc != ST_OK) return rc;
         if (sig.empty() || sig.size() > MAX_SIG) return ST_INTERNAL;
         Key pk = rsa_sig::publicOf(G(sk));                    // never output a signature that does not verify
-        if (!pk || verifyDispatch(*a, G(pk), tbs, sig) != 1) { cerr << "ERROR: self-check of the new signature failed\n"; return ST_INTERNAL; }
+        if (!pk || verifyDispatch(*a, G(pk), tbs, sig, false) != 1) {
+            cerr << "ERROR: self-check of the new signature failed\n";
+            return ST_INTERNAL;
+        }
 
         rc = writeOut(outPath, serialize(a->id, keyId, sig), force);
         if (rc != ST_OK) return rc;
@@ -160,7 +187,7 @@ namespace sigfile {
     }
 
     // ================= D-F2 =================
-    int cmdVerify(const string& pubPath, const string& inPath, const string& sigPath) {
+    int cmdVerify(const string& pubPath, const string& inPath, const string& sigPath, bool strict) {
         if (!fileExists(pubPath) || !fileExists(inPath) || !fileExists(sigPath)) { cerr << "ERROR: file not found\n"; return ST_IO; }
 
         // D-V1: parse everything before any cryptography
@@ -187,8 +214,8 @@ namespace sigfile {
         if (!hashFile(inPath, EVP_sha512(), fd)) { cerr << "ERROR: cannot read input\n"; return ST_IO; }
         if (!buildTbs(c.alg, c.keyId, fd, tbs)) return ST_INTERNAL;
 
-        const int v = verifyDispatch(*a, G(pk), tbs, c.sig);
-        if (v < 0) { cerr << "ERROR: " << a->name << " is implemented in Task E/F\n"; return ST_USAGE; }
+        const int v = verifyDispatch(*a, G(pk), tbs, c.sig, strict);
+        if (v < 0) { cerr << "ERROR: " << a->name << " is implemented in Task F\n"; return ST_USAGE; }
         if (v == 1) { cout << "VALID\n"; return ST_OK; }
         cout << "INVALID\n";
         return ST_CRYPTO;

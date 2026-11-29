@@ -2,10 +2,9 @@
 #include <array>
 #include <random>
 #include <stdexcept>
-
 using namespace std;
 
-aes_crypto::aesmodes::SP_800_38C::SP_800_38C(const vector<uint8_t>& key) : key(key), aes(key) 
+aes_crypto::aesmodes::SP_800_38C::SP_800_38C(const vector<uint8_t>& key) : aes(key), key(key)
 {
     if (key.size() != 16 && key.size() != 24 && key.size() != 32) 
         throw invalid_argument("Invalid AES key length. Supported lengths are 16, 24, or 32 bytes.");
@@ -21,13 +20,7 @@ vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::xor_bytes(const vector<uint8_t
 
 vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::generate_nonce(size_t length) 
 {
-    vector<uint8_t> bytes(length);
-    random_device rd;
-    mt19937 gen(rd());
-    uniform_int_distribution<> dis(0, 255);
-    for (size_t i = 0; i < length; ++i) 
-        bytes[i] = static_cast<uint8_t>(dis(gen));
-    return bytes;
+    return randomBytes(length);
 }
 
 void aes_crypto::aesmodes::SP_800_38C::increment_counter(vector<uint8_t>& counter)  
@@ -140,6 +133,10 @@ vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::ccm_encrypt(
     if (nonce.size() < 7 || nonce.size() > 13) 
         throw invalid_argument("AES-CCM nonce length must be between 7 and 13 bytes.");
 
+    const size_t lenBytes = 15 - nonce.size();
+    if (lenBytes < 8 && (static_cast<uint64_t>(plaintext.size()) >> (8 * lenBytes)) != 0)
+        throw invalid_argument("AES-CCM plaintext too long for this nonce length.");
+    
     // Step 1: Tính CBC-MAC Tag (T)
     vector<uint8_t> mac_tag = compute_cbc_mac(nonce, associated_data, plaintext, tag_length);
 
@@ -191,6 +188,9 @@ vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::ccm_decrypt(
     if (nonce_length < 7 || nonce_length > 13) 
         throw invalid_argument("nonce_length must be between 7 and 13 bytes.");
 
+    if (tag_length < 4 || tag_length > 16 || tag_length % 2 != 0)
+        throw invalid_argument("AES-CCM tag_length must be one of 4, 6, 8, 10, 12, 14, 16.");
+
     vector<uint8_t> data = ciphertext_and_tag;
     vector<uint8_t> extracted_nonce;
 
@@ -213,6 +213,10 @@ vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::ccm_decrypt(
 
     // Tách phần Ciphertext và Encrypted Tag
     size_t ciphertext_len = data.size() - tag_length;
+    const size_t lenBytes = 15 - extracted_nonce.size();
+    if (lenBytes < 8 && (static_cast<uint64_t>(ciphertext_len) >> (8 * lenBytes)) != 0)
+        throw invalid_argument("AES-CCM ciphertext too long for this nonce length.");
+
     vector<uint8_t> ciphertext(data.begin(), data.begin() + ciphertext_len);
     vector<uint8_t> encrypted_tag(data.begin() + ciphertext_len, data.end());
 
@@ -243,8 +247,11 @@ vector<uint8_t> aes_crypto::aesmodes::SP_800_38C::ccm_decrypt(
     vector<uint8_t> expected_tag = compute_cbc_mac(extracted_nonce, associated_data, plaintext, tag_length);
 
     // Step 3: Xác minh tính toàn vẹn (Verify Tag)
-    if (decrypted_tag != expected_tag) 
-        throw runtime_error("Authentication tag verification failed!");
+    uint8_t diff = 0;
+    for (size_t i = 0; i < static_cast<size_t>(tag_length); ++i)
+        diff |= static_cast<uint8_t>(decrypted_tag[i] ^ expected_tag[i]);
+    if (diff != 0)
+        throw runtime_error("AES-CCM authentication failed: Tag mismatch.");
 
     return plaintext;
 }

@@ -379,3 +379,13 @@ bool aes_crypto::aesmodes::isValidUtf8(const Bytes& s) {
     }
     return true;
 }
+
+void aes_crypto::aesmodes::BlockCipher::encryptBlock(const uint8_t*, uint8_t*)
+{
+throw logic_error("BlockCipher::encryptBlock is not implemented.");
+}
+
+void aes_crypto::aesmodes::BlockCipher::decryptBlock(const uint8_t*, uint8_t*)
+{
+    throw logic_error("BlockCipher::decryptBlock is not implemented.");
+}

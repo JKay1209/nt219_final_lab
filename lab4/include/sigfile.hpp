@@ -38,7 +38,10 @@ namespace sigfile {
     // ================= Commands (return the exit code) =================
     int cmdSign(const string& alg, const string& privPath, const string& inPath, const string& outPath,
                 bool force);                                                              // D-F1
-    int cmdVerify(const string& pubPath, const string& inPath, const string& sigPath);    // D-F2 (0 VALID, 4 INVALID)
+
+    // D-F2 (0 VALID, 4 INVALID). strict (E-F2, ECDSA only): reject a high-s (malleable) signature
+    // instead of accepting it with a warning; ignored for algorithms without a notion of low-s.
+    int cmdVerify(const string& pubPath, const string& inPath, const string& sigPath, bool strict = false);
 
     int runSelfTest();                                                                    // D-T1..D-T7
 }

@@ -11,6 +11,23 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# =============================================================================
+# Platform & Compiler Detection
+# =============================================================================
+if(WIN32)
+    set(PLATFORM_NAME "windows")
+else()
+    set(PLATFORM_NAME "ubuntu")
+endif()
+
+if(MSVC)
+    set(COMPILER_NAME "msvc")
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    set(COMPILER_NAME "clang")
+else()
+    set(COMPILER_NAME "gcc")
+endif()
+
 # ---------- 3. Cờ cảnh báo ----------
 if(MSVC)
   add_compile_options(/W0 /utf-8)
@@ -19,23 +36,59 @@ else()
 endif()
 
 # Dòng lệnh -DOPENSSL_ROOT_DIR=... 
-set(MY_OPENSSL_DIR_MSVC  "D:/UIT/NT219_MMH/libs/openssl-4.0.2/msvc")
-set(MY_OPENSSL_DIR_GCC   "D:/UIT/NT219_MMH/libs/openssl-4.0.2/gcc")
-set(MY_OPENSSL_DIR_CLANG "D:/UIT/NT219_MMH/libs/openssl-4.0.2/clang")
-
-if(NOT OPENSSL_ROOT_DIR)
-  if(MSVC)
-    set(OPENSSL_ROOT_DIR "${MY_OPENSSL_DIR_MSVC}")
-  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    set(OPENSSL_ROOT_DIR "${MY_OPENSSL_DIR_CLANG}")
-  else()
-    set(OPENSSL_ROOT_DIR "${MY_OPENSSL_DIR_GCC}")
-  endif()
+if(WIN32)
+    if(MSVC)
+        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/msvc" CACHE PATH "OpenSSL root dir" FORCE)
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/clang" CACHE PATH "OpenSSL root dir" FORCE)
+    else()
+        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/gcc" CACHE PATH "OpenSSL root dir" FORCE)
+    endif()
+else()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set(OPENSSL_ROOT_DIR "$ENV{HOME}/NT219/libs/openssl/clang" CACHE PATH "OpenSSL root dir" FORCE)
+    else()
+        set(OPENSSL_ROOT_DIR "$ENV{HOME}/NT219/libs/openssl/gcc" CACHE PATH "OpenSSL root dir" FORCE)
+    endif()
 endif()
 
-find_package(OpenSSL 4.0 REQUIRED)
+find_package(OpenSSL REQUIRED)
+
 find_package(Threads REQUIRED)
-enable_testing()
+
+find_library(OSSL_CRYPTO_LIB NAMES crypto libcrypto
+             HINTS "${OPENSSL_ROOT_DIR}/lib" "${OPENSSL_ROOT_DIR}/lib64"
+             NO_DEFAULT_PATH)
+find_library(OSSL_SSL_LIB NAMES ssl libssl
+             HINTS "${OPENSSL_ROOT_DIR}/lib" "${OPENSSL_ROOT_DIR}/lib64"
+             NO_DEFAULT_PATH)
+if(NOT OSSL_CRYPTO_LIB OR NOT OSSL_SSL_LIB OR
+   NOT EXISTS "${OPENSSL_ROOT_DIR}/include/openssl/opensslv.h")
+  message(FATAL_ERROR "OpenSSL not found in ${OPENSSL_ROOT_DIR} (need include/ and lib/ or lib64/)")
+endif()
+message(STATUS "OpenSSL crypto: ${OSSL_CRYPTO_LIB}")
+message(STATUS "OpenSSL ssl   : ${OSSL_SSL_LIB}")
+
+# Target thật (IMPORTED, GLOBAL để alias được)
+add_library(ossl_crypto UNKNOWN IMPORTED GLOBAL)
+set_target_properties(ossl_crypto PROPERTIES
+  IMPORTED_LOCATION "${OSSL_CRYPTO_LIB}"
+  INTERFACE_INCLUDE_DIRECTORIES "${OPENSSL_ROOT_DIR}/include"
+  INTERFACE_LINK_LIBRARIES "${CMAKE_DL_LIBS};Threads::Threads")
+
+add_library(ossl_ssl UNKNOWN IMPORTED GLOBAL)
+set_target_properties(ossl_ssl PROPERTIES
+  IMPORTED_LOCATION "${OSSL_SSL_LIB}"
+  INTERFACE_INCLUDE_DIRECTORIES "${OPENSSL_ROOT_DIR}/include"
+  INTERFACE_LINK_LIBRARIES ossl_crypto)
+
+# Alias dùng trong phần còn lại của file
+add_library(OpenSSL::Crypto ALIAS ossl_crypto)
+add_library(OpenSSL::SSL    ALIAS ossl_ssl)
+
+# Chạy được mà không cần LD_LIBRARY_PATH (Linux)
+get_filename_component(OSSL_LIBDIR "${OSSL_CRYPTO_LIB}" DIRECTORY)
+set(CMAKE_BUILD_RPATH "${OSSL_LIBDIR}")
 
 # key directory
 set(KEYS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/keys")

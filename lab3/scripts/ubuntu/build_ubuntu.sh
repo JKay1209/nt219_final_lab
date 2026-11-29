@@ -61,12 +61,12 @@ fi
 case "$COMPILER" in
     gcc)
         CXX="g++"
-        BUILD_DIR="ubuntu_gcc"
+        BUILD_DIR="build/ubuntu_gcc"
         OPENSSL_COMPILER_SUBDIR="gcc"
         ;;
     clang)
         CXX="clang++"
-        BUILD_DIR="ubuntu_clang"
+        BUILD_DIR="build/ubuntu_clang"
         OPENSSL_COMPILER_SUBDIR="clang"
         ;;
 esac
@@ -91,13 +91,13 @@ if [[ -z "${OPENSSL_ROOT_DIR:-}" ]]; then
     fi
 fi
 
-echo "[INFO] OpenSSL root: $OPENSSL_ROOT_DIR"
-
-# Check OpenSSL command
-if command -v openssl >/dev/null 2>&1; then
-    openssl version
+# Check OpenSSL command (of the selected root, not the one in PATH)
+OSSL_BIN="$OPENSSL_ROOT_DIR/bin/openssl"
+if [[ -x "$OSSL_BIN" ]]; then
+    echo "[INFO] $("$OSSL_BIN" version)"
 else
-    echo "[WARNING] openssl command not found."
+    echo "[WARNING] $OSSL_BIN not found (OpenSSL 4.0.2 may not be installed there)."
+    command -v openssl >/dev/null 2>&1 && echo "[INFO] PATH openssl: $(openssl version)"
 fi
 
 # Clean build directory if requested

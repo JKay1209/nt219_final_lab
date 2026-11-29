@@ -171,6 +171,6 @@ TEST_CASE("round trip all modes, all key sizes, partial final block") {
         REQUIRE(a.ctrDecrypt(a.ctrEncrypt(pt)) == pt);
 
         auto d = mkD(key);
-        REQUIRE(d.gcmDecrypt(d.gcmEncrypt(pt, Bytes{'h'})) == pt);   // thiếu AAD => fail, xem negative test
+        REQUIRE(d.gcmDecrypt(d.gcmEncrypt(pt, Bytes{'h'}), Bytes{'h'}) == pt);
     }
 }
