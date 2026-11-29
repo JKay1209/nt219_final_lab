@@ -1,5 +1,6 @@
 #include "sigfile.hpp"
 #include "ecdsa.hpp"
+#include "eddsa.hpp"
 #include "rsa_sig.hpp"
 
 #include <openssl/crypto.h>
@@ -50,6 +51,8 @@ namespace sigfile {
                 case 0x12:
                 case 0x13:
                     return ecdsa::signEvp(priv, ecdsaCurve(a.id), tbs, sig) ? ST_OK : ST_INTERNAL;
+                case 0x21:
+                case 0x22: return eddsa::signEvp(priv, tbs, sig) ? ST_OK : ST_INTERNAL;
                 default:
                     cerr << "ERROR: " << a.name << " is implemented in Task F\n";
                     return ST_USAGE;
@@ -70,6 +73,8 @@ namespace sigfile {
                     if (ok && highS) cerr << "WARNING: high-s (malleable) signature accepted; re-run with --strict to reject it\n";
                     return ok ? 1 : 0;
                 }
+                case 0x21:
+                case 0x22: return eddsa::verifyEvp(pub, tbs, sig) ? 1 : 0;
                 default: return -1;
             }
         }

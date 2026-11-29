@@ -74,7 +74,7 @@ namespace ecdsa {
     bool normalizeLowS(const string& curve, Bytes& der) {
         ec_math::Curve c;
         if (!ec_math::loadCurve(curve, c)) return false;
-        Bn r, s;
+        Bn r = newBn(), s = newBn();
         if (!derDecode(der, r, s)) return false;
         if (BN_is_zero(G(r)) || BN_cmp(G(r), G(c.n)) >= 0 || BN_is_zero(G(s)) || BN_cmp(G(s), G(c.n)) >= 0)
             return false;
@@ -117,7 +117,7 @@ namespace ecdsa {
         if (!pub || !md || sig.empty()) return false;
 
         ec_math::Curve c;
-        Bn r, s;
+        Bn r = newBn(), s = newBn();
         if (!ec_math::loadCurve(curve, c) || !derDecode(sig, r, s)) return false;
 
         // D-V1-style strict parse: reject non-canonical DER (e.g. an extra leading zero) by
@@ -226,11 +226,12 @@ namespace ecdsa {
         Bytes V(hlen, 0x01), K(hlen, 0x00);
         auto hmac = [&](const Bytes& key, const Bytes& data, Bytes& out) {
             unsigned int len = 0;
-            out.assign(EVP_MAX_MD_SIZE, 0);
+            Bytes mac(EVP_MAX_MD_SIZE, 0);                    // out may alias key or data
             unsigned char* ret = HMAC(md, key.data(), static_cast<int>(key.size()), data.data(), data.size(),
-                                    out.data(), &len);
+                                    mac.data(), &len);
             if (!ret) { ERR_clear_error(); return false; }
-            out.resize(len);
+            mac.resize(len);
+            out = std::move(mac);
             return true;
         };
 
@@ -458,7 +459,7 @@ namespace ecdsa {
             return ST_CRYPTO;
         }
 
-        Bn r1, s1, r2, s2;
+        Bn r1 = newBn(), s1 = newBn(), r2 = newBn(), s2 = newBn();
         if (!derDecode(c1.sig, r1, s1) || !derDecode(c2.sig, r2, s2)) {
             cerr << "ERROR: cannot decode DER signatures\n";
             return ST_FORMAT;
@@ -645,7 +646,10 @@ namespace ecdsa {
                 ok7 = ok7 && bn2bytes(G(rr), static_cast<size_t>(BN_num_bytes(G(rr))), rb) &&
                     bn2bytes(G(ss), static_cast<size_t>(BN_num_bytes(G(ss))), sb);
                 if (ok7) {
-                    Bytes rInt = {0x02, static_cast<unsigned char>(rb.size() + 1), 0x00};
+                    // canonical DER already has one 00 when the top bit of r is set: add one more
+                    const size_t zeros = (rb[0] & 0x80) ? 2 : 1;
+                    Bytes rInt = {0x02, static_cast<unsigned char>(rb.size() + zeros)};
+                    rInt.insert(rInt.end(), zeros, 0x00);
                     rInt.insert(rInt.end(), rb.begin(), rb.end());
                     Bytes sInt = {0x02, static_cast<unsigned char>(sb.size())};
                     sInt.insert(sInt.end(), sb.begin(), sb.end());
