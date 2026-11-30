@@ -1,5 +1,25 @@
 #pragma once
 
+#if defined(BUILD_EXE) && defined(BUILD_DLL)
+    #error "Select only one: BUILD_EXE or BUILD_DLL"
+#elif !defined(NT_BUILD_EXE) && !defined(NT_BUILD_DLL)
+    #error "Define NT_BUILD_EXE or NT_BUILD_DLL"
+#endif
+
+#if defined(BUILD_DLL)
+
+    #if defined(_WIN32)
+        #define API extern "C" __declspec(dllexport)
+    #else
+        #define API extern "C" __attribute__((visibility("default")))
+    #endif
+
+#else
+
+    #define API extern "C"
+
+#endif
+
 #include "cryptopp.hpp"
 
 #include <string>
@@ -11,9 +31,9 @@ using namespace std;
 
 namespace aestool
 {
-    class Error : public std::runtime_error 
+    class Error : public runtime_error 
     {
-        using std::runtime_error::runtime_error;
+        using runtime_error::runtime_error;
     };
 
     // encoding / decoding text
