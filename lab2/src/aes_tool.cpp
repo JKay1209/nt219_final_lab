@@ -1,12 +1,11 @@
-#include "aes.hpp"
-#include "sp800_38a.hpp"
-#include "sp800_38c.hpp"
-#include "sp800_38d.hpp"
+#include "aes_tool.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -15,17 +14,317 @@
 #include <regex>
 #include <set>
 #include <sstream>
-#include <stdexcept>
 #include <string>
-#include <cstring>
 
 using namespace std;
 using namespace aes_crypto;
 using namespace aes_crypto::aesmodes;
 
-static const int EXIT_OK = 0, EXIT_USAGE = 1, EXIT_AUTH = 2, EXIT_KAT = 3;
+// =============================================================================
+// CORE
+// =============================================================================
+namespace aestool
+{
+    // ---------- encoding ----------
+    Bytes fromHex(const string& h)
+    {
+        if (h.size() % 2) throw Error("hex has odd length");
+        Bytes out;
+        out.reserve(h.size() / 2);
+        for (size_t i = 0; i < h.size(); i += 2)
+        {
+            if (!isxdigit((unsigned char)h[i]) || !isxdigit((unsigned char)h[i + 1]))
+                throw Error("invalid hex character");
+            out.push_back((uint8_t)stoi(h.substr(i, 2), nullptr, 16));
+        }
+        return out;
+    }
 
-struct Error : runtime_error { using runtime_error::runtime_error; };
+    static const char* B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+    string toB64(const Bytes& d)
+    {
+        string o;
+        size_t i = 0;
+        for (; i + 2 < d.size(); i += 3)
+        {
+            uint32_t v = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+            o += B64[v >> 18]; o += B64[(v >> 12) & 63]; o += B64[(v >> 6) & 63]; o += B64[v & 63];
+        }
+        if (i + 1 == d.size())
+        {
+            uint32_t v = d[i] << 16;
+            o += B64[v >> 18]; o += B64[(v >> 12) & 63]; o += "==";
+        }
+        else if (i + 2 == d.size())
+        {
+            uint32_t v = (d[i] << 16) | (d[i + 1] << 8);
+            o += B64[v >> 18]; o += B64[(v >> 12) & 63];
+            o += B64[(v >> 6) & 63]; o += '=';
+        }
+        return o;
+    }
+
+    Bytes fromB64(const string& s)
+    {
+        if (s.empty() || s.size() % 4) throw Error("invalid base64 length");
+        Bytes o;
+        for (size_t i = 0; i < s.size(); i += 4)
+        {
+            uint32_t v = 0;
+            int pad = 0;
+            for (int k = 0; k < 4; ++k)
+            {
+                char c = s[i + k];
+                if (c == '=') { if (i + 4 != s.size() || k < 2) throw Error("invalid base64 padding"); ++pad; v <<= 6; continue; }
+                if (pad) throw Error("invalid base64 padding");
+                const char* p = strchr(B64, c);
+                if (!p || c == '\0') throw Error("invalid base64 character");
+                v = (v << 6) | (uint32_t)(p - B64);
+            }
+            o.push_back((v >> 16) & 0xFF);
+            if (pad < 2) o.push_back((v >> 8) & 0xFF);
+            if (pad < 1) o.push_back(v & 0xFF);
+        }
+        return o;
+    }
+
+    // ---------- file IO ----------
+    bool fileExists(const string& p) { ifstream f(p, ios::binary); return (bool)f; }
+
+    Bytes readFile(const string& path)
+    {
+        ifstream f(path, ios::binary);
+        if (!f) throw Error("cannot open file: " + path);
+        return Bytes(istreambuf_iterator<char>(f), istreambuf_iterator<char>());
+    }
+
+    void writeFile(const string& path, const Bytes& d)
+    {
+        ofstream f(path, ios::binary | ios::trunc);
+        if (!f) throw Error("cannot write file: " + path);
+        f.write((const char*)d.data(), (streamsize)d.size());
+        if (!f) throw Error("write failed: " + path);
+    }
+
+    // ---------- mode info ----------
+    bool isAead(const string& m) { return m == "gcm" || m == "ccm"; }
+
+    bool validMode(const string& m)
+    {
+        static const set<string> s = {"ecb", "cbc", "cfb", "ofb", "ctr", "ccm", "gcm"};
+        return s.count(m) > 0;
+    }
+
+    size_t defaultIvLen(const string& m)
+    {
+        if (m == "ecb") return 0;
+        if (m == "gcm") return 12;
+        if (m == "ccm") return 13;
+        return 16;
+    }
+
+    bool ivLenOk(const string& m, size_t n)
+    {
+        if (m == "ecb") return n == 0;
+        if (m == "gcm") return n >= 1;
+        if (m == "ccm") return n >= 7 && n <= 13;
+        return n == 16;
+    }
+
+    bool keyLenOk(size_t n) { return n == 16 || n == 24 || n == 32; }
+
+    string algName(const string& m, size_t klen)
+    {
+        string s = "AES-" + to_string(klen * 8) + "-";
+        for (char c : m) s += (char)toupper((unsigned char)c);
+        return s;
+    }
+
+    // ---------- adapter + modes ----------
+    namespace
+    {
+        class AesBC : public BlockCipher
+        {
+        public:
+            explicit AesBC(const Bytes& key) : a_(key) {}
+            void encryptBlock(const uint8_t* in, uint8_t* out) override {
+                Bytes o = a_.encrypt(Bytes(in, in + 16));
+                copy(o.begin(), o.end(), out);
+            }
+            void decryptBlock(const uint8_t* in, uint8_t* out) override {
+                Bytes o = a_.decrypt(Bytes(in, in + 16));
+                copy(o.begin(), o.end(), out);
+            }
+        private:
+            mutable aes_crypto::aes a_;
+        };
+    }
+
+    Bytes encryptCore(const Opts& o, const Bytes& pt)
+    {
+        if (!keyLenOk(o.key.size())) throw Error("invalid key length");
+        if (!ivLenOk(o.mode, o.iv.size())) throw Error("invalid IV/nonce length for mode " + o.mode);
+        if (o.mode == "ccm") return SP_800_38C(o.key).ccm_encrypt(pt, o.aad, o.iv, (int)o.tagLen, false);
+        SP_800_38A a(o.key, make_unique<AesBC>(o.key));
+        if (o.mode == "gcm") return SP_800_38D(o.key, make_unique<AesBC>(o.key)).gcmEncrypt(pt, o.aad, o.iv, o.tagLen, false);
+        if (o.mode == "ecb") return a.ecbEncrypt(pt, o.pad);
+        if (o.mode == "cbc") return a.cbcEncrypt(pt, o.iv, false, o.pad);
+        if (o.mode == "cfb") return a.cfbEncrypt(pt, o.iv, o.seg, false);
+        if (o.mode == "ofb") return a.ofbEncrypt(pt, o.iv, false);
+        if (o.mode == "ctr") return a.ctrEncrypt(pt, o.iv, false);
+        throw Error("unsupported mode");
+    }
+
+    Bytes decryptCore(const Opts& o, const Bytes& ct)
+    {
+        if (!keyLenOk(o.key.size())) throw Error("invalid key length");
+        if (!ivLenOk(o.mode, o.iv.size())) throw Error("invalid IV/nonce length for mode " + o.mode);
+        if (o.mode == "ccm") return SP_800_38C(o.key).ccm_decrypt(ct, o.aad, o.iv, false, o.iv.size(), (int)o.tagLen);
+        SP_800_38A a(o.key, make_unique<AesBC>(o.key));
+        if (o.mode == "gcm") return SP_800_38D(o.key, make_unique<AesBC>(o.key)).gcmDecrypt(ct, o.aad, o.iv, false, 0, o.tagLen);
+        if (o.mode == "ecb") return a.ecbDecrypt(ct, o.pad);
+        if (o.mode == "cbc") return a.cbcDecrypt(ct, o.iv, false, o.pad);
+        if (o.mode == "cfb") return a.cfbDecrypt(ct, o.iv, false, o.seg);
+        if (o.mode == "ofb") return a.ofbDecrypt(ct, o.iv, false);
+        if (o.mode == "ctr") return a.ctrDecrypt(ct, o.iv, false);
+        throw Error("unsupported mode");
+    }
+
+    // ---------- nonce-reuse protection ----------
+    // Trace = KCV (E_K(0^128)) + ":" + nonce. The key is never stored. One used pair per line.
+    static string fingerprint(const Opts& o)
+    {
+        aes_crypto::aes a(o.key);
+        return toHex(a.encrypt(Bytes(16, 0))) + ":" + toHex(o.iv);
+    }
+
+    bool needsNonceCheck(const string& m) { return m == "ctr" || m == "ccm" || m == "gcm"; }
+
+    bool nonceUsed(const string& db, const Opts& o)
+    {
+        ifstream f(db);
+        string line, fp = fingerprint(o);
+        while (getline(f, line)) if (line == fp) return true;
+        return false;
+    }
+
+    void nonceRecord(const string& db, const Opts& o)
+    {
+        ofstream f(db, ios::app);
+        if (!f) throw Error("cannot update nonce database: " + db);
+        f << fingerprint(o) << "\n";
+    }
+}
+
+// =============================================================================
+// DLL - C API
+// =============================================================================
+#if defined(NT_BUILD_DLL)
+
+using namespace aestool;
+
+static Bytes S(const uint8_t* p, size_t n)
+{
+    return (p && n) ? Bytes(p, p + n) : Bytes();
+}
+
+static uint8_t* dupBytes(const uint8_t* src, size_t n, size_t* outN)
+{
+    *outN = n;
+    uint8_t* p = static_cast<uint8_t*>(malloc(n ? n : 1));
+    if (p && n) memcpy(p, src, n);
+    return p;
+}
+
+static Opts mkOpts(const char* mode, const uint8_t* key, size_t keyLen, const uint8_t* iv, size_t ivLen,
+                   const uint8_t* aad, size_t aadLen, size_t tagLen)
+{
+    Opts o;
+    o.mode = mode ? mode : "";
+    o.key = S(key, keyLen);
+    o.iv = S(iv, ivLen);
+    o.aad = S(aad, aadLen);
+    o.tagLen = tagLen ? tagLen : 16;
+    return o;
+}
+
+// return: 0 ok, 1 input error, 2 decrypt/auth failure. Returned memory must be freed with nt_free.
+NT_API int nt_aes_encrypt(const char* mode, const uint8_t* key, size_t keyLen, const uint8_t* iv, size_t ivLen,
+                          const uint8_t* aad, size_t aadLen, size_t tagLen, const uint8_t* pt, size_t ptLen,
+                          uint8_t** outCt, size_t* outCtLen, uint8_t** outTag, size_t* outTagLen)
+{
+    try
+    {
+        if (!outCt || !outCtLen || !outTag || !outTagLen) return 1;
+        Opts o = mkOpts(mode, key, keyLen, iv, ivLen, aad, aadLen, tagLen);
+        if (!validMode(o.mode)) return 1;
+        Bytes r = encryptCore(o, S(pt, ptLen));
+        const size_t tl = isAead(o.mode) ? o.tagLen : 0;
+        if (r.size() < tl) return 1;
+        const size_t cl = r.size() - tl;
+        *outCt = dupBytes(r.data(), cl, outCtLen);
+        *outTag = dupBytes(r.data() + cl, tl, outTagLen);
+        if (!*outCt || !*outTag) { free(*outCt); free(*outTag); *outCt = *outTag = nullptr; return 1; }
+        return 0;
+    }
+    catch (...) { return 1; }
+}
+
+NT_API int nt_aes_decrypt(const char* mode, const uint8_t* key, size_t keyLen, const uint8_t* iv, size_t ivLen,
+                          const uint8_t* aad, size_t aadLen, const uint8_t* ct, size_t ctLen,
+                          const uint8_t* tag, size_t tagLen, uint8_t** outPt, size_t* outPtLen)
+{
+    try
+    {
+        if (!outPt || !outPtLen) return 1;
+        Opts o = mkOpts(mode, key, keyLen, iv, ivLen, aad, aadLen, isAead(mode ? mode : "") ? tagLen : 16);
+        if (!validMode(o.mode)) return 1;
+        Bytes in = S(ct, ctLen);
+        if (isAead(o.mode))
+        {
+            Bytes t = S(tag, tagLen);
+            in.insert(in.end(), t.begin(), t.end());
+        }
+        Bytes pt = decryptCore(o, in);
+        *outPt = dupBytes(pt.data(), pt.size(), outPtLen);
+        return *outPt ? 0 : 1;
+    }
+    catch (const invalid_argument&) { return 1; }
+    catch (const runtime_error& e)
+    {
+        return string(e.what()).find("uthentication") != string::npos ? 2 : 1;
+    }
+    catch (...) { return 1; }
+}
+
+NT_API int nt_random_bytes(uint8_t* out, size_t n)
+{
+    try
+    {
+        if (!out && n) return 1;
+        Bytes r = randomBytes(n);
+        if (n) memcpy(out, r.data(), n);
+        return 0;
+    }
+    catch (...) { return 1; }
+}
+
+NT_API void nt_free(void* p)
+{
+    free(p);
+}
+
+#endif // NT_BUILD_DLL
+
+// =============================================================================
+// EXE - CLI
+// =============================================================================
+#if defined(NT_BUILD_EXE)
+
+using namespace aestool;
+
+static const int EXIT_OK = 0, EXIT_USAGE = 1, EXIT_AUTH = 2, EXIT_KAT = 3;
 
 // ================= Args =================
 struct Args
@@ -85,69 +384,6 @@ Exit code: 0 ok, 1 input error, 2 decrypt/auth failure, 3 KAT failure
 }
 
 // ================= Helpers =================
-static Bytes fromHex(const string& h)
-{
-    if (h.size() % 2) throw Error("hex has odd length");
-    Bytes out;
-    out.reserve(h.size() / 2);
-    for (size_t i = 0; i < h.size(); i += 2)
-    {
-        if (!isxdigit((unsigned char)h[i]) || !isxdigit((unsigned char)h[i + 1]))
-            throw Error("invalid hex character");
-        out.push_back((uint8_t)stoi(h.substr(i, 2), nullptr, 16));
-    }
-    return out;
-}
-
-static const char* B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-static string toB64(const Bytes& d)
-{
-    string o;
-    size_t i = 0;
-    for (; i + 2 < d.size(); i += 3)
-    {
-        uint32_t v = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
-        o += B64[v >> 18]; o += B64[(v >> 12) & 63]; o += B64[(v >> 6) & 63]; o += B64[v & 63];
-    }
-    if (i + 1 == d.size())
-    {
-        uint32_t v = d[i] << 16;
-        o += B64[v >> 18]; o += B64[(v >> 12) & 63]; o += "==";
-    }
-    else if (i + 2 == d.size())
-    {
-        uint32_t v = (d[i] << 16) | (d[i + 1] << 8);
-        o += B64[v >> 18]; o += B64[(v >> 12) & 63];
-        o += B64[(v >> 6) & 63]; o += '=';
-    }
-    return o;
-}
-
-static Bytes fromB64(const string& s)
-{
-    if (s.empty() || s.size() % 4) throw Error("invalid base64 length");
-    Bytes o;
-    for (size_t i = 0; i < s.size(); i += 4)
-    {
-        uint32_t v = 0;
-        int pad = 0;
-        for (int k = 0; k < 4; ++k)
-        {
-            char c = s[i + k];
-            if (c == '=') { if (i + 4 != s.size() || k < 2) throw Error("invalid base64 padding"); ++pad; v <<= 6; continue; }
-            if (pad) throw Error("invalid base64 padding");
-            const char* p = strchr(B64, c);
-            if (!p || c == '\0') throw Error("invalid base64 character");
-            v = (v << 6) | (uint32_t)(p - B64);
-        }
-        o.push_back((v >> 16) & 0xFF);
-        if (pad < 2) o.push_back((v >> 8) & 0xFF);
-        if (pad < 1) o.push_back(v & 0xFF);
-    }
-    return o;
-}
-
 static string encodeOut(const Bytes& d, const string& enc)
 {
     if (enc == "hex") return toHex(d);
@@ -164,51 +400,6 @@ static Bytes decodeIn(const string& s, const string& enc)
     throw Error("--encode must be hex|base64|raw");
 }
 
-static bool fileExists(const string& p) { ifstream f(p, ios::binary); return (bool)f; }
-
-static Bytes readFile(const string& path)
-{
-    ifstream f(path, ios::binary);
-    if (!f) throw Error("cannot open file: " + path);
-    return Bytes(istreambuf_iterator<char>(f), istreambuf_iterator<char>());
-}
-
-static void writeFile(const string& path, const Bytes& d)
-{
-    ofstream f(path, ios::binary | ios::trunc);
-    if (!f) throw Error("cannot write file: " + path);
-    f.write((const char*)d.data(), (streamsize)d.size());
-    if (!f) throw Error("write failed: " + path);
-}
-
-static bool isAead(const string& m) { return m == "gcm" || m == "ccm"; }
-static bool validMode(const string& m)
-{
-    static const set<string> s = {"ecb", "cbc", "cfb", "ofb", "ctr", "ccm", "gcm"};
-    return s.count(m) > 0;
-}
-static size_t defaultIvLen(const string& m)
-{
-    if (m == "ecb") return 0;
-    if (m == "gcm") return 12;
-    if (m == "ccm") return 13;
-    return 16;
-}
-static bool ivLenOk(const string& m, size_t n)
-{
-    if (m == "ecb") return n == 0;
-    if (m == "gcm") return n >= 1;
-    if (m == "ccm") return n >= 7 && n <= 13;
-    return n == 16;
-}
-static bool keyLenOk(size_t n) { return n == 16 || n == 24 || n == 32; }
-static string algName(const string& m, size_t klen)
-{
-    string s = "AES-" + to_string(klen * 8) + "-";
-    for (char c : m) s += (char)toupper((unsigned char)c);
-    return s;
-}
-
 static Bytes loadKey(const Args& a)
 {
     Bytes k;
@@ -219,7 +410,7 @@ static Bytes loadKey(const Args& a)
         string t;
         for (uint8_t c : d) if (!isspace(c)) t.push_back((char)c);
         bool allHex = !t.empty() && all_of(t.begin(), t.end(), [](unsigned char c) { return isxdigit(c); });
-        // file hex-encoded neu sau khi bo khoang trang co do dai 2*{16,24,32} va khong phai raw hop le
+        // hex-encoded file if, after removing whitespace, length is 2*{16,24,32} and raw is not a valid key
         if (allHex && keyLenOk(t.size() / 2) && !keyLenOk(d.size())) k = fromHex(t);
         else k = d;
     }
@@ -256,85 +447,6 @@ static size_t toSize(const string& s, const char* name)
     try { size_t p; unsigned long long v = stoull(s, &p); if (p != s.size()) throw 0; return (size_t)v; }
     catch (...) { throw Error(string(name) + " must be a non-negative integer"); }
 }
-
-// ================= Adapter + loi mode =================
-class AesBC : public BlockCipher
-{
-public:
-    explicit AesBC(const Bytes& key) : a_(key) {}
-    void encryptBlock(const uint8_t* in, uint8_t* out) {
-        Bytes o = a_.encrypt(Bytes(in, in + 16));
-        copy(o.begin(), o.end(), out);
-    }
-    void decryptBlock(const uint8_t* in, uint8_t* out) {
-        Bytes o = a_.decrypt(Bytes(in, in + 16));
-        copy(o.begin(), o.end(), out);
-    }
-private:
-    mutable aes_crypto::aes a_;
-};
-
-struct Opts
-{
-    string mode;
-    Bytes key, iv, aad;
-    size_t tagLen = 16;
-    int seg = 128;
-    bool pad = true;
-};
-
-// iv luon duoc cung cap tuong minh; khong prepend o day. AEAD: tra ve ct||tag
-static Bytes encryptCore(const Opts& o, const Bytes& pt)
-{
-    if (!keyLenOk(o.key.size())) throw Error("invalid key length");
-    if (!ivLenOk(o.mode, o.iv.size())) throw Error("invalid IV/nonce length for mode " + o.mode);
-    if (o.mode == "ccm") return SP_800_38C(o.key).ccm_encrypt(pt, o.aad, o.iv, (int)o.tagLen, false);
-    SP_800_38A a(o.key, make_unique<AesBC>(o.key));
-    if (o.mode == "gcm") return SP_800_38D(o.key, make_unique<AesBC>(o.key)).gcmEncrypt(pt, o.aad, o.iv, o.tagLen, false);
-    if (o.mode == "ecb") return a.ecbEncrypt(pt, o.pad);
-    if (o.mode == "cbc") return a.cbcEncrypt(pt, o.iv, false, o.pad);
-    if (o.mode == "cfb") return a.cfbEncrypt(pt, o.iv, o.seg, false);
-    if (o.mode == "ofb") return a.ofbEncrypt(pt, o.iv, false);
-    if (o.mode == "ctr") return a.ctrEncrypt(pt, o.iv, false);
-    throw Error("unsupported mode");
-}
-
-static Bytes decryptCore(const Opts& o, const Bytes& ct)
-{
-    if (!keyLenOk(o.key.size())) throw Error("invalid key length");
-    if (!ivLenOk(o.mode, o.iv.size())) throw Error("invalid IV/nonce length for mode " + o.mode);
-    if (o.mode == "ccm") return SP_800_38C(o.key).ccm_decrypt(ct, o.aad, o.iv, false, o.iv.size(), (int)o.tagLen);
-    SP_800_38A a(o.key, make_unique<AesBC>(o.key));
-    if (o.mode == "gcm") return SP_800_38D(o.key, make_unique<AesBC>(o.key)).gcmDecrypt(ct, o.aad, o.iv, false, 0, o.tagLen);
-    if (o.mode == "ecb") return a.ecbDecrypt(ct, o.pad);
-    if (o.mode == "cbc") return a.cbcDecrypt(ct, o.iv, false, o.pad);
-    if (o.mode == "cfb") return a.cfbDecrypt(ct, o.iv, false, o.seg);
-    if (o.mode == "ofb") return a.ofbDecrypt(ct, o.iv, false);
-    if (o.mode == "ctr") return a.ctrDecrypt(ct, o.iv, false);
-    throw Error("unsupported mode");
-}
-
-// ================= Nonce-reuse protection (CTR/CCM/GCM) =================
-// Dau vet = KCV (E_K(0^128), 16B) + ":" + nonce. Khong luu khoa. Moi dong 1 cap da dung.
-static string fingerprint(const Opts& o)
-{
-    aes_crypto::aes a(o.key);
-    return toHex(a.encrypt(Bytes(16, 0))) + ":" + toHex(o.iv);
-}
-static bool nonceUsed(const string& db, const Opts& o)
-{
-    ifstream f(db);
-    string line, fp = fingerprint(o);
-    while (getline(f, line)) if (line == fp) return true;
-    return false;
-}
-static void nonceRecord(const string& db, const Opts& o)
-{
-    ofstream f(db, ios::app);
-    if (!f) throw Error("cannot update nonce database: " + db);
-    f << fingerprint(o) << "\n";
-}
-static bool needsNonceCheck(const string& m) { return m == "ctr" || m == "ccm" || m == "gcm"; }
 
 // ================= keygen =================
 static int cmdKeygen(const Args& a)
@@ -405,7 +517,7 @@ static int cmdEncrypt(const Args& a)
     if (needsNonceCheck(o.mode)) nonceRecord(db, o);
 
     Bytes result;
-    if (!given && o.mode != "ecb") result = o.iv;       // dat IV o dau
+    if (!given && o.mode != "ecb") result = o.iv;       // IV at the beginning
     result.insert(result.end(), body.begin(), body.end());
 
     const string enc = a.get("encode", "hex");
@@ -447,7 +559,7 @@ static int cmdDecrypt(const Args& a)
         body.assign(in.begin() + (ptrdiff_t)n, in.end());
     }
 
-    Bytes pt = decryptCore(o, body);   // nem exception neu that bai -> khong ghi file
+    Bytes pt = decryptCore(o, body);   // throws on failure -> no file written
 
     if (a.has("out")) { writeFile(a.get("out"), pt); cerr << "OK: plaintext -> " << a.get("out") << "\n"; }
     else if (a.has("encode")) cout << encodeOut(pt, a.get("encode")) << "\n";
@@ -501,7 +613,7 @@ static int cmdKat(const string& path)
             {
                 Opts o;
                 o.mode = mode; o.key = key; o.iv = g("iv"); o.aad = g("aad");
-                o.pad = false;                                   // vector NIST khong co padding
+                o.pad = false;                                   // NIST vectors have no padding
                 if (v.count("seg")) o.seg = stoi(v["seg"]);
                 if (!tag.empty()) o.tagLen = tag.size();
                 Bytes expected = ct;
@@ -531,7 +643,7 @@ static Stats stats(vector<double> x)
     sort(x.begin(), x.end());
     double med = n % 2 ? x[n / 2] : (x[n / 2 - 1] + x[n / 2]) / 2;
     double df = n > 1 ? (double)(n - 1) : 1;
-    double t = 1.96 + 2.4 / df;                       // xap xi t_{0.975, df}
+    double t = 1.96 + 2.4 / df;                       // approximation of t_{0.975, df}
     return {m, med, sd, t * sd / sqrt((double)n)};
 }
 
@@ -542,7 +654,7 @@ static int cmdBench(const Args& a)
     if (runs < 2) throw Error("--runs must be >= 2");
     const bool quick = a.flag("quick");
 
-    vector<size_t> sizes = {1 << 10, 16 << 10, 256 << 10, 1 << 20};   // lib tu cai cham -> mac dinh vua phai
+    vector<size_t> sizes = {1 << 10, 16 << 10, 256 << 10, 1 << 20};
     vector<string> modes = {"ecb", "cbc", "cfb", "ofb", "ctr", "ccm", "gcm"};
     if (a.has("mode"))
     {
@@ -632,12 +744,12 @@ int main(int argc, char** argv)
         if (a.cmd == "bench") return cmdBench(a);
         throw Error("unknown command: " + a.cmd);
     }
-    catch (const invalid_argument& e)         
+    catch (const invalid_argument& e)
     {
         cerr << "ERROR: " << e.what() << "\n";
         return EXIT_USAGE;
     }
-    catch (const runtime_error& e)             // Error (I/O, cu phap) hoac xac thuc that bai
+    catch (const runtime_error& e)             // Error (I/O, syntax) or authentication failure
     {
         string m = e.what();
         cerr << "ERROR: " << m << "\n";
@@ -650,3 +762,5 @@ int main(int argc, char** argv)
         return EXIT_USAGE;
     }
 }
+
+#endif 

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(aes LANGUAGES CXX)
 
 # ---------- 1. Chuẩn ngôn ngữ ----------
@@ -29,9 +29,30 @@ add_library(aes_modes STATIC
 # include headers
 target_include_directories(aes_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+set_target_properties(aes_modes PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # ---------- 5. Chương trình ----------
-add_executable(aes_tool src/main.cpp)          
+set(NT_LIB_DIR "$<1:${CMAKE_BINARY_DIR}/lib>")
+
+# --- EXE: core + CLI main() ---
+add_executable(aes_tool src/aes_tool.cpp)
+target_compile_definitions(aes_tool PRIVATE NT_BUILD_EXE)
 target_link_libraries(aes_tool PRIVATE aes_modes)
+
+# --- DLL / SO: core + C API ---
+option(BUILD_DLL "Build shared library aes_core (.dll/.so)" ON)
+if(BUILD_DLL)
+  add_library(aes_core SHARED src/aes_tool.cpp)
+  target_compile_definitions(aes_core PRIVATE NT_BUILD_DLL)
+  target_link_libraries(aes_core PRIVATE aes_modes)
+  set_target_properties(aes_core PROPERTIES
+    CXX_VISIBILITY_PRESET hidden          # chỉ export các hàm NT_API
+    VISIBILITY_INLINES_HIDDEN ON
+    RUNTIME_OUTPUT_DIRECTORY ${NT_LIB_DIR}
+    LIBRARY_OUTPUT_DIRECTORY ${NT_LIB_DIR}
+    ARCHIVE_OUTPUT_DIRECTORY ${NT_LIB_DIR}
+  )
+endif()
 
 # ---------- 6. Test ----------
 find_package(Catch2 3 QUIET)
