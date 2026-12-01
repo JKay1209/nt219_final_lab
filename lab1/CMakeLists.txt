@@ -15,6 +15,14 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # =============================================================================
+# Output directories
+#   <build>/aes_tool(.exe)   : executables (unchanged)
+#   <build>/lib/             : aes_core (.dll/.so + .lib/.a import library)
+# $<1:...> prevents Visual Studio from appending /Release or /Debug.
+# =============================================================================
+set(NT_LIB_DIR "$<1:${CMAKE_BINARY_DIR}/lib>")
+
+# =============================================================================
 # Platform & Compiler Detection
 # =============================================================================
 if(WIN32)
@@ -43,21 +51,32 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../cmake")
 # =============================================================================
 find_package(CryptoPP REQUIRED)
 
-if(WIN32)
+# OpenSSL is built separately per compiler: <base>/{msvc,clang,gcc}
+# -DOPENSSL_ROOT_DIR=... (from the build script) takes priority; otherwise use
+# the default folder of the compiler currently in use.
+if(NOT OPENSSL_ROOT_DIR)
+    if(WIN32)
+        set(_ossl_base "D:/UIT/NT219/libs/openssl")
+    else()
+        set(_ossl_base "$ENV{HOME}/NT219/libs/openssl")
+    endif()
+
     if(MSVC)
-        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/msvc" CACHE PATH "OpenSSL root dir" FORCE)
+        set(_ossl_dir "${_ossl_base}/msvc")
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/clang" CACHE PATH "OpenSSL root dir" FORCE)
+        set(_ossl_dir "${_ossl_base}/clang")
     else()
-        set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/gcc" CACHE PATH "OpenSSL root dir" FORCE)
+        set(_ossl_dir "${_ossl_base}/gcc")
     endif()
-else()
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        set(OPENSSL_ROOT_DIR "$ENV{HOME}/NT219/libs/openssl/clang" CACHE PATH "OpenSSL root dir" FORCE)
-    else()
-        set(OPENSSL_ROOT_DIR "$ENV{HOME}/NT219/libs/openssl/gcc" CACHE PATH "OpenSSL root dir" FORCE)
-    endif()
+
+    set(OPENSSL_ROOT_DIR "${_ossl_dir}" CACHE PATH "OpenSSL root dir (per compiler)")
 endif()
+
+if(NOT IS_DIRECTORY "${OPENSSL_ROOT_DIR}")
+    message(FATAL_ERROR "OpenSSL (${COMPILER_NAME}) not found at: ${OPENSSL_ROOT_DIR}\n"
+                        "Pass -DOPENSSL_ROOT_DIR=<path to the ${COMPILER_NAME} build>")
+endif()
+message(STATUS "OpenSSL root (${COMPILER_NAME}): ${OPENSSL_ROOT_DIR}")
 
 find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
@@ -72,12 +91,12 @@ else()
 endif()
 
 # =============================================================================
-# Targets: 1 source (src/aes_tool.cpp), chon exe/dll bang macro
+# Targets: 1 source (src/aes_tool.cpp), choose exe/dll by macro
 # =============================================================================
 set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/aes_tool.cpp)
 set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Thu vien dung chung (link cho moi target)
+# Shared dependencies (linked by every target)
 add_library(nt_deps INTERFACE)
 target_link_libraries(nt_deps INTERFACE
     CryptoPP::CryptoPP
@@ -92,18 +111,26 @@ target_compile_definitions(aes_tool PRIVATE NT_BUILD_EXE)
 target_include_directories(aes_tool PRIVATE ${NT_INC})
 target_link_libraries(aes_tool PRIVATE nt_deps)
 
-# --- DLL / SO: core + C API (nt_*), khong co main() ---
-option(BUILD_DLL "Build shared library aes_tool (.dll/.so)" ON)
+# --- DLL / SO: core + C API (nt_*), no main() ---
+option(BUILD_DLL "Build shared library aes_core (.dll/.so)" ON)
 if(BUILD_DLL)
     add_library(aes_core SHARED ${NT_SRC})
     target_compile_definitions(aes_core PRIVATE NT_BUILD_DLL)
-    target_include_directories(aes_core PUBLIC $<BUILD_INTERFACE:${NT_INC}> $<INSTALL_INTERFACE:include>)
+    target_include_directories(aes_core PUBLIC
+        $<BUILD_INTERFACE:${NT_INC}>
+        $<INSTALL_INTERFACE:include>)
     target_link_libraries(aes_core PRIVATE nt_deps)
 
-    # chi export cac ham NT_API
     set_target_properties(aes_core PROPERTIES
+    
+        # export only NT_API functions
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
+
+        # put .dll/.so/.lib/.a into <build>/lib
+        RUNTIME_OUTPUT_DIRECTORY ${NT_LIB_DIR}
+        LIBRARY_OUTPUT_DIRECTORY ${NT_LIB_DIR}
+        ARCHIVE_OUTPUT_DIRECTORY ${NT_LIB_DIR}
     )
 endif()
 
@@ -128,7 +155,7 @@ if(BUILD_TESTS)
         message(WARNING "Windows Clang: Skipping unit tests due to ABI incompatibility with GCC-built Crypto++/OpenSSL")
     endif()
 
-    # Unit test: bien dich truc tiep core (NT_BUILD_DLL => khong co main())
+    # Unit test: compile core directly (NT_BUILD_DLL => no main())
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_core.cpp" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
         add_executable(test_core tests/test_core.cpp ${NT_SRC})
         target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
@@ -166,5 +193,5 @@ if(BUILD_DLL)
         LIBRARY DESTINATION lib
         RUNTIME DESTINATION bin
     )
-    install(FILES include/aes_core.hpp include/cryptopp.hpp DESTINATION include)
+    install(FILES include/aes_tool.hpp include/cryptopp.hpp DESTINATION include)
 endif()
