@@ -158,7 +158,7 @@ popd
 :: KAT
 echo == 4/4 KAT (Known Answer Tests) ==
 set "EXE=%BUILD_DIR%\aes_tool.exe"
-if not exist "!EXE!" set "EXE=%BUILD_DIR%\Release\aes_tool.exe"
+if not exist "!EXE!" set "EXE=%BUILD_DIR%\aes_tool.exe"
 if not exist "!EXE!" (
     echo [ERROR] Executable not found: !EXE!
     exit /b 1

@@ -54,8 +54,9 @@ if errorlevel 1 (
 if /I "%COMPILER%" == "msvc" (
     set "BUILD_DIR=build/window_msvc"
     set GENERATOR=-G "Visual Studio 18 2026" -A x64
-    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER="
+    set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/msvc"
     if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
     set "RUNTIME_FLAG=-DCMAKE_MSVC_RUNTIME_LIBRARY=%MSVC_RUNTIME%"
     where cl >nul 2>nul
@@ -69,9 +70,11 @@ if /I "%COMPILER%" == "msvc" (
 if /I "%COMPILER%"=="gcc" (
     set "BUILD_DIR=build/window_gcc"
     set GENERATOR=-G "MinGW Makefiles"
-    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=g++.exe"
     set "RUNTIME_FLAG="
+    set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/gcc"
+    if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
     where g++.exe >nul 2>nul
     if errorlevel 1 (
         echo [ERROR] g++.exe not found in PATH.
@@ -83,8 +86,10 @@ if /I "%COMPILER%"=="gcc" (
 if /I "%COMPILER%"=="clang" (
     set "BUILD_DIR=build/window_clang"
     set GENERATOR=-G "MinGW Makefiles"
-    set "EXE=!BUILD_DIR:/=\!\Release\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=clang++.exe"
+    set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/clang"
+    if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
     set "RUNTIME_FLAG="
     where g++.exe >nul 2>nul
     if errorlevel 1 (
@@ -99,6 +104,7 @@ echo ===========================================================================
 echo Building Lab 3 RSA Tool
 echo Compiler: %COMPILER%
 echo Build dir: %BUILD_DIR%
+echo OpenSSL root: %OPENSSL_ROOT_DIR%
 echo ================================================================================
 echo.
 
@@ -106,6 +112,7 @@ echo.
 echo == 1/3 Configure ==
 cmake -S . -B "%BUILD_DIR%" %GENERATOR% %CMAKE_CXX_COMPILER% ^
     -DCMAKE_BUILD_TYPE=Release ^
+    -DOPENSSL_ROOT_DIR="%OPENSSL_ROOT_DIR%" ^
     %RUNTIME_FLAG%
 if errorlevel 1 (
     echo [ERROR] Configure failed.

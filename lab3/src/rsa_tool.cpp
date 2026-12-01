@@ -1,26 +1,4 @@
-#include <openssl/bio.h>
-#include <openssl/bn.h>
-#include <openssl/crypto.h>
-#include <openssl/err.h>
-#include <openssl/evp.h>
-#include <openssl/kdf.h>
-#include <openssl/params.h>
-#include <openssl/pem.h>
-#include <openssl/rand.h>
-#include <openssl/rsa.h>
-#include <openssl/x509.h>
-
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <iostream>
-#include <map>
-#include <memory>
-#include <set>
-#include <string>
-#include <string_view>
-#include <vector>
-
+#include "rsa_tool.hpp"
 #include "helpers.hpp"
 #include "taskA.hpp"
 #include "taskB.hpp"
@@ -28,6 +6,106 @@
 #include "taskD.hpp"
 #include "taskE.hpp"
 
+#include <openssl/crypto.h>
+#include <openssl/err.h>
+#include <openssl/evp.h>
+
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using namespace std;
+
+// ============================================================================
+// DLL - C API
+// ============================================================================
+#if defined(NT_BUILD_DLL)
+    // khong de exception C++ bi leak
+template <class F>
+int guard(F f) noexcept {
+    try { return f(); }
+    catch (...) { ERR_clear_error(); return ST_INTERNAL; }
+}
+
+int oaepBuffer(bool enc, const char* keyPath, const uint8_t* in, size_t inLen,
+                uint8_t** out, size_t* outLen) {
+    if (out) *out = nullptr;
+    if (outLen) *outLen = 0;
+    if (!keyPath || !out || !outLen || (!in && inLen)) return ST_USAGE;
+
+    Key key = loadKey(keyPath, !enc);
+    if (!key) return ST_FORMAT;
+    const size_t k = taskD::modulusBytes(G(key));
+    // OAEP-SHA256: mLen <= k - 2*32 - 2 ; ciphertext dung k byte
+    if (enc ? inLen > k - 66 : inLen != k) return enc ? ST_USAGE : ST_CRYPTO;
+
+    Bytes src, dst;
+    Wipe w1{src}, w2{dst};
+    if (inLen) src.assign(in, in + inLen);
+    if (!taskD::oaep(enc, G(key), src, dst)) return ST_CRYPTO;
+
+    uint8_t* p = static_cast<uint8_t*>(OPENSSL_malloc(dst.empty() ? 1 : dst.size()));
+    if (!p) return ST_INTERNAL;
+    if (!dst.empty()) memcpy(p, dst.data(), dst.size());
+    *out = p;
+    *outLen = dst.size();
+    return ST_OK;
+}
+
+using FileOp = int (*)(const string&, const string&, const string&);
+
+int fileOp(FileOp op, const char* key, const char* in, const char* out) {
+    if (!key || !in || !out) return ST_USAGE;
+    return guard([&] { return op(key, in, out); });
+}
+
+
+NT_API int nt_rsa_keygen(int bits, const char* outDir) {
+    if (!outDir || (bits != 3072 && bits != 4096)) 
+        return ST_USAGE;
+    return guard([&] { return taskD::genKeyFiles(bits, outDir) ? ST_OK : ST_INTERNAL; });
+}
+
+NT_API int nt_rsa_oaep_encrypt(const char* pubPath, const uint8_t* pt, size_t ptLen,
+                               uint8_t** out, size_t* outLen) {
+    return guard([&] { return oaepBuffer(true, pubPath, pt, ptLen, out, outLen); });
+}
+
+NT_API int nt_rsa_oaep_decrypt(const char* privPath, const uint8_t* ct, size_t ctLen,
+                               uint8_t** out, size_t* outLen) {
+    return guard([&] { return oaepBuffer(false, privPath, ct, ctLen, out, outLen); });
+}
+
+NT_API int nt_rsa_encrypt_file(const char* pubPath, const char* inPath, const char* outPath) {
+    return fileOp(taskD::encryptFile, pubPath, inPath, outPath);
+}
+
+NT_API int nt_rsa_decrypt_file(const char* privPath, const char* inPath, const char* outPath) {
+    return fileOp(taskD::decryptFile, privPath, inPath, outPath);
+}
+
+NT_API int nt_rsa_kem_encrypt_file(const char* pubPath, const char* inPath, const char* outPath) {
+    return fileOp(taskE::kemEncrypt, pubPath, inPath, outPath);
+}
+
+NT_API int nt_rsa_kem_decrypt_file(const char* privPath, const char* inPath, const char* outPath) {
+    return fileOp(taskE::kemDecrypt, privPath, inPath, outPath);
+}
+
+NT_API void nt_rsa_free(uint8_t* p, size_t len) {
+    OPENSSL_clear_free(p, len);
+}
+#endif  // NT_BUILD_DLL
+
+// ============================================================================
+// EXE - CLI
+// ============================================================================
+#if defined(NT_BUILD_EXE)
 const size_t MAX_OS2IP_BYTES = 1024;  
 const size_t MAX_DEC_DIGITS  = 10000;
 
@@ -322,3 +400,4 @@ int main(int argc, char** argv) {
         return ST_USAGE;
     }
 }
+#endif 
