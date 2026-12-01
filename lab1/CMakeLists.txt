@@ -8,12 +8,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Default build type
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Export compile commands for clangd/VS Code IntelliSense
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # =============================================================================
@@ -33,9 +31,7 @@ else()
     set(COMPILER_NAME "gcc")
 endif()
 
-# Build directory naming hint (for user reference)
 message(STATUS "Platform: ${PLATFORM_NAME}, Compiler: ${COMPILER_NAME}")
-message(STATUS "Suggested build dir: ${CMAKE_SOURCE_DIR}/${PLATFORM_NAME}_${COMPILER_NAME}/")
 
 # =============================================================================
 # Module Path (for FindCryptoPP.cmake)
@@ -45,13 +41,8 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../cmake")
 # =============================================================================
 # Find Dependencies
 # =============================================================================
-
-# --- Crypto++ ---
 find_package(CryptoPP REQUIRED)
 
-# --- OpenSSL ---
-# OpenSSL provides CMake config files in lib/cmake/OpenSSL or lib64/cmake/OpenSSL
-# Hint paths for different platforms/compilers
 if(WIN32)
     if(MSVC)
         set(OPENSSL_ROOT_DIR "D:/UIT/NT219/libs/openssl/msvc" CACHE PATH "OpenSSL root dir" FORCE)
@@ -69,8 +60,6 @@ else()
 endif()
 
 find_package(OpenSSL REQUIRED)
-
-# Threads (needed for OpenSSL)
 find_package(Threads REQUIRED)
 
 # =============================================================================
@@ -83,25 +72,40 @@ else()
 endif()
 
 # =============================================================================
-# Targets
+# Targets: 1 source (src/aes_tool.cpp), chon exe/dll bang macro
 # =============================================================================
+set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/aes_tool.cpp)
+set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# --- Static library: aes_core ---
-add_library(aes_core STATIC src/aes_core.cpp)
-target_include_directories(aes_core PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
-    $<INSTALL_INTERFACE:include>
-)
-target_link_libraries(aes_core PUBLIC
+# Thu vien dung chung (link cho moi target)
+add_library(nt_deps INTERFACE)
+target_link_libraries(nt_deps INTERFACE
     CryptoPP::CryptoPP
     OpenSSL::Crypto
     OpenSSL::SSL
     Threads::Threads
 )
 
-# --- Executable: aes_tool ---
-add_executable(aes_tool src/main.cpp)
-target_link_libraries(aes_tool PRIVATE aes_core)
+# --- EXE: core + main() ---
+add_executable(aes_tool ${NT_SRC})
+target_compile_definitions(aes_tool PRIVATE NT_BUILD_EXE)
+target_include_directories(aes_tool PRIVATE ${NT_INC})
+target_link_libraries(aes_tool PRIVATE nt_deps)
+
+# --- DLL / SO: core + C API (nt_*), khong co main() ---
+option(BUILD_DLL "Build shared library aes_tool (.dll/.so)" ON)
+if(BUILD_DLL)
+    add_library(aes_core SHARED ${NT_SRC})
+    target_compile_definitions(aes_core PRIVATE NT_BUILD_DLL)
+    target_include_directories(aes_core PUBLIC $<BUILD_INTERFACE:${NT_INC}> $<INSTALL_INTERFACE:include>)
+    target_link_libraries(aes_core PRIVATE nt_deps)
+
+    # chi export cac ham NT_API
+    set_target_properties(aes_core PROPERTIES
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+endif()
 
 # =============================================================================
 # Tests (Optional)
@@ -110,38 +114,38 @@ option(BUILD_TESTS "Build unit tests and KAT runners" ON)
 
 if(BUILD_TESTS)
     enable_testing()
-    
-    # Fetch Catch2 for unit tests
+
     include(FetchContent)
     FetchContent_Declare(Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
         GIT_TAG v3.5.3
     )
     FetchContent_MakeAvailable(Catch2)
-    
-    # On Windows Clang, skip unit tests due to ABI incompatibility with GCC-built libs
+
     set(SKIP_TESTS_FOR_CLANG_WINDOWS FALSE)
     if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set(SKIP_TESTS_FOR_CLANG_WINDOWS TRUE)
         message(WARNING "Windows Clang: Skipping unit tests due to ABI incompatibility with GCC-built Crypto++/OpenSSL")
     endif()
-    
+
+    # Unit test: bien dich truc tiep core (NT_BUILD_DLL => khong co main())
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_core.cpp" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
-        add_executable(test_core tests/test_core.cpp)
-        target_link_libraries(test_core PRIVATE aes_core Catch2::Catch2WithMain)
-        # Clang on Windows: __COUNTER__ is a Microsoft extension, disable C2y warning for tests
+        add_executable(test_core tests/test_core.cpp ${NT_SRC})
+        target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
+        target_include_directories(test_core PRIVATE ${NT_INC})
+        target_link_libraries(test_core PRIVATE nt_deps Catch2::Catch2WithMain)
         if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
             target_compile_options(test_core PRIVATE -Wno-c2y-extensions)
         endif()
         add_test(NAME unit_tests COMMAND test_core)
     endif()
-    
-    # KAT test (if vectors exist) - skip on Windows Clang
+
+    # KAT
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
         add_test(NAME nist_kat COMMAND aes_tool --kat ${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json)
     endif()
-    
-    # CLI negative tests (if script exists) - skip on Windows Clang
+
+    # CLI negative tests
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
         add_test(NAME cli_negative
             COMMAND ${CMAKE_COMMAND}
@@ -155,9 +159,12 @@ endif()
 # =============================================================================
 # Installation (Optional)
 # =============================================================================
-install(TARGETS aes_core aes_tool
-    ARCHIVE DESTINATION lib
-    LIBRARY DESTINATION lib
-    RUNTIME DESTINATION bin
-)
-install(DIRECTORY src/ DESTINATION include FILES_MATCHING PATTERN "*.hpp")
+install(TARGETS aes_tool RUNTIME DESTINATION bin)
+if(BUILD_DLL)
+    install(TARGETS aes_core
+        ARCHIVE DESTINATION lib
+        LIBRARY DESTINATION lib
+        RUNTIME DESTINATION bin
+    )
+    install(FILES include/aes_core.hpp include/cryptopp.hpp DESTINATION include)
+endif()

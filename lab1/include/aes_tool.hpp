@@ -1,37 +1,35 @@
 #pragma once
 
-#if defined(BUILD_EXE) && defined(BUILD_DLL)
-    #error "Select only one: BUILD_EXE or BUILD_DLL"
+#if defined(NT_BUILD_EXE) && defined(NT_BUILD_DLL)
+    #error "Select only one: NT_BUILD_EXE or NT_BUILD_DLL"
 #elif !defined(NT_BUILD_EXE) && !defined(NT_BUILD_DLL)
     #error "Define NT_BUILD_EXE or NT_BUILD_DLL"
 #endif
 
-#if defined(BUILD_DLL)
-
+#if defined(NT_BUILD_DLL)
     #if defined(_WIN32)
-        #define API extern "C" __declspec(dllexport)
+        #define NT_API extern "C" __declspec(dllexport)
     #else
-        #define API extern "C" __attribute__((visibility("default")))
+        #define NT_API extern "C" __attribute__((visibility("default")))
     #endif
-
 #else
-
-    #define API extern "C"
-
+    #define NT_API
 #endif
 
 #include "cryptopp.hpp"
 
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
-#include <stdexcept>
-#include <map>
 
 using namespace std;
 
 namespace aestool
 {
-    class Error : public runtime_error 
+    class Error : public runtime_error
     {
         using runtime_error::runtime_error;
     };
@@ -50,7 +48,7 @@ namespace aestool
     // generate random bytes
     string randomBytes(size_t n);
 
-    // Mode Information 
+    // Mode Information
     bool validMode(const string& m);
     bool isAead(const string& m);
     bool keyLenOk(const string& m, size_t n);
@@ -86,3 +84,15 @@ namespace aestool
     vector<map<string, string>> parseJsonObj(const string& s);
     string makeJsonObj(const vector<pair<string, string>>& obj);
 }
+
+// C API cho DLL (dinh nghia trong aes_tool.cpp). Bo nho tra ve giai phong bang nt_free.
+#if defined(NT_BUILD_DLL)
+NT_API int nt_aes_encrypt(const char* mode, const uint8_t* key, size_t keyLen, const uint8_t* iv, size_t ivLen,
+                          const uint8_t* aad, size_t aadLen, size_t tagLen, const uint8_t* pt, size_t ptLen,
+                          uint8_t** outCt, size_t* outCtLen, uint8_t** outTag, size_t* outTagLen);
+NT_API int nt_aes_decrypt(const char* mode, const uint8_t* key, size_t keyLen, const uint8_t* iv, size_t ivLen,
+                          const uint8_t* aad, size_t aadLen, const uint8_t* ct, size_t ctLen,
+                          const uint8_t* tag, size_t tagLen, uint8_t** outPt, size_t* outPtLen);
+NT_API int nt_random_bytes(uint8_t* out, size_t n);
+NT_API void nt_free(void* p);
+#endif

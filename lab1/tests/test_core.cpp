@@ -1,5 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
-#include "aes_core.hpp"
+#include "aes_tool.hpp"
 using namespace aestool;
 
 static Opts mk(const std::string& mode) {

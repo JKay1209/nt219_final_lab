@@ -118,7 +118,8 @@ static string toB64(const Bytes& d)
     else if (i + 2 == d.size())
     {
         uint32_t v = (d[i] << 16) | (d[i + 1] << 8);
-        o += B64[v >> 18]; o += B64[(v >> 12) & 63]; o += B64[(v >> 6) & 63]; o += '=';
+        o += B64[v >> 18]; o += B64[(v >> 12) & 63];
+        o += B64[(v >> 6) & 63]; o += '=';
     }
     return o;
 }
