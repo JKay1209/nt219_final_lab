@@ -21,6 +21,11 @@
 
 // C API cho DLL
 #if defined(NT_BUILD_DLL)
+NT_API int nt_bn_op(const char* op, const char* a, const char* b, const char* m, char** out);
+ 
+// n byte ngau nhien tu CSPRNG cua OpenSSL (1..1 MiB): khoa AES, IV/nonce
+NT_API int nt_rand_bytes(uint8_t* out, size_t n);
+
 // Ghi private/public .pem/.der vao outDir (GHI DE neu da co). bits = 3072 | 4096
 NT_API int nt_rsa_keygen(int bits, const char* outDir);
 
@@ -40,4 +45,5 @@ NT_API int nt_rsa_kem_decrypt_file(const char* privPath, const char* inPath, con
 
 // Xoa trang (cleanse) roi giai phong buffer. len = outLen da nhan
 NT_API void nt_rsa_free(uint8_t* p, size_t len);
+NT_API void nt_bn_free(char* p);
 #endif

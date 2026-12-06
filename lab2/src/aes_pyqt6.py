@@ -17,10 +17,10 @@ from PyQt6.QtWidgets import (
 # ============================================================
 cwd = os.path.dirname(os.path.abspath(__file__))
 
-DLL_PATH = os.path.abspath("..\\lab1\\build\\window_gcc\\lib\\libaes_core.dll")
+DLL_PATH = os.path.abspath("..\\lab2\\build\\window_gcc\\lib\\libaes_core.dll")
 
 if not os.path.isfile(DLL_PATH):
-    fallback_path = r"D:\\UIT\\NT219_MMH\\nt219_lab\\lab1\\build\\window_gcc\\lib\\libaes_core.dll"
+    fallback_path = r"D:\\UIT\\NT219_MMH\\nt219_lab\\lab2\\build\\window_gcc\\lib\\libaes_core.dll"
     if os.path.isfile(fallback_path):
         DLL_PATH = fallback_path
     else:

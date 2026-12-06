@@ -25,7 +25,6 @@ using namespace std;
 // DLL - C API
 // ============================================================================
 #if defined(NT_BUILD_DLL)
-    // khong de exception C++ bi leak
 template <class F>
 int guard(F f) noexcept {
     try { return f(); }
@@ -64,6 +63,71 @@ int fileOp(FileOp op, const char* key, const char* in, const char* out) {
     return guard([&] { return op(key, in, out); });
 }
 
+NT_API int nt_bn_op(const char* op, const char* a, const char* b, const char* m, char** out) {
+    if (out) *out = nullptr;
+    if (!op || !a || !b || !m || !out) 
+        return ST_USAGE;
+    return guard([&]() -> int {
+        const string o = op;
+        const bool needB = (o != "inv"), needM = (o != "gcd");
+        if (o != "add" && o != "sub" && o != "mul" && o != "exp" && o != "inv" && o != "gcd")
+            return ST_USAGE;
+ 
+        Bn x = newBn(), y = newBn(), mod = newBn(), r = newBn();
+        Ctx ctx = newCtx();
+        if (!x || !y || !mod || !r || !ctx) 
+            return ST_INTERNAL;
+        if (!parseStr2Dec(a, x)) 
+            return ST_USAGE;
+        if (needB && !parseStr2Dec(b, y)) 
+            return ST_USAGE;
+        if (needM) {
+            if (!parseStr2Dec(m, mod)) 
+                return ST_USAGE;
+            if (BN_is_zero(G(mod)) || (o == "inv" && BN_is_one(G(mod)))) 
+                return ST_USAGE;
+        }
+ 
+        int ok = 0;
+        if (o == "add")      ok = BN_mod_add(G(r), G(x), G(y), G(mod), G(ctx));
+        else if (o == "sub") ok = BN_mod_sub(G(r), G(x), G(y), G(mod), G(ctx));
+        else if (o == "mul") ok = BN_mod_mul(G(r), G(x), G(y), G(mod), G(ctx));
+        else if (o == "exp") ok = BN_mod_exp(G(r), G(x), G(y), G(mod), G(ctx));
+        else if (o == "gcd") ok = BN_gcd(G(r), G(x), G(y), G(ctx));
+        else {                                              
+            if (!BN_mod_inverse(G(r), G(x), G(mod), G(ctx))) { 
+                ERR_clear_error(); 
+                return ST_CRYPTO; 
+            }
+            ok = 1;
+        }
+        if (!ok) { 
+            ERR_clear_error(); 
+            return ST_INTERNAL; 
+        }
+ 
+        const string s = parseDec(G(r)) + "\n" + parseHex(G(r));
+        char* p = static_cast<char*>(OPENSSL_malloc(s.size() + 1));
+        if (!p) 
+            return ST_INTERNAL;
+        memcpy(p, s.c_str(), s.size() + 1);
+        *out = p;
+        return ST_OK;
+    });
+}
+ 
+NT_API int nt_rand_bytes(uint8_t* out, size_t n) {
+    if (!out || n == 0 || n > (1u << 20)) 
+        return ST_USAGE;
+    return guard([&]() -> int {
+        Bytes b = randBytes(n);
+        if (b.size() != n) 
+            return ST_INTERNAL;
+        memcpy(out, b.data(), n);
+        OPENSSL_cleanse(b.data(), b.size());
+        return ST_OK;
+    });
+}
 
 NT_API int nt_rsa_keygen(int bits, const char* outDir) {
     if (!outDir || (bits != 3072 && bits != 4096)) 
@@ -97,10 +161,14 @@ NT_API int nt_rsa_kem_decrypt_file(const char* privPath, const char* inPath, con
     return fileOp(taskE::kemDecrypt, privPath, inPath, outPath);
 }
 
+NT_API void nt_bn_free(char* p) {
+    OPENSSL_free(p);
+}
+
 NT_API void nt_rsa_free(uint8_t* p, size_t len) {
     OPENSSL_clear_free(p, len);
 }
-#endif  // NT_BUILD_DLL
+#endif  
 
 // ============================================================================
 // EXE - CLI

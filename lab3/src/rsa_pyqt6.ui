@@ -1,0 +1,875 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1050</width>
+    <height>880</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>RSA Tool</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <item>
+     <widget class="QTabWidget" name="tabs">
+      <property name="tabPosition">
+       <enum>QTabWidget::TabPosition::North</enum>
+      </property>
+      <property name="currentIndex">
+       <number>2</number>
+      </property>
+      <widget class="QWidget" name="tab_bn">
+       <attribute name="title">
+        <string>BIGNUM</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_bn">
+        <item>
+         <widget class="QGroupBox" name="groupBox_bn">
+          <property name="title">
+           <string>Phép toán số học - non-negative decimal</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_bn">
+           <item row="0" column="0">
+            <widget class="QLabel" name="lbl_bn_op">
+             <property name="text">
+              <string>Phép toán:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QComboBox" name="bn_op_combo"/>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="lbl_bn_a_edit">
+             <property name="text">
+              <string>a:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="bn_a_edit">
+             <property name="placeholderText">
+              <string>Nhập a...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="lbl_bn_b_edit">
+             <property name="text">
+              <string>b:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QLineEdit" name="bn_b_edit">
+             <property name="placeholderText">
+              <string>Nhập b...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="lbl_bn_m_edit">
+             <property name="text">
+              <string>m:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QLineEdit" name="bn_m_edit">
+             <property name="placeholderText">
+              <string>Nhập m (modulus)...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" colspan="2">
+            <widget class="QPushButton" name="btn_bn_calc">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Tính</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="lbl_bn_result">
+          <property name="text">
+           <string>Kết quả (dec / hex):</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="bn_result">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_keygen">
+       <attribute name="title">
+        <string>Genkey</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_keygen">
+        <item>
+         <widget class="QGroupBox" name="groupBox_keygen">
+          <property name="title">
+           <string>Sinh khóa RSA</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_keygen">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_bits">
+             <property name="text">
+              <string>Số bit:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QComboBox" name="bits_combo">
+             <item>
+              <property name="text">
+               <string>3072</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>4096</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_outdir">
+             <property name="text">
+              <string>Thư mục lưu khóa:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="outdir_edit">
+             <property name="placeholderText">
+              <string>Chọn thư mục để lưu private.pem / public.pem ...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="outdir_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_keygen">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Sinh khóa RSA</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="groupBox_aes">
+          <property name="title">
+           <string>Sinh khóa AES / IV (CSPRNG của OpenSSL)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_aes">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_aes_bits">
+             <property name="text">
+              <string>Khóa AES (bit):</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QComboBox" name="aes_bits_combo">
+             <item>
+              <property name="text">
+               <string>256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>192</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>128</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_iv_len">
+             <property name="text">
+              <string>IV / nonce (byte):</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="iv_len_combo">
+             <item>
+              <property name="text">
+               <string>12</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>16</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="label_aes_dir">
+             <property name="text">
+              <string>Thư mục lưu:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QLineEdit" name="aes_dir_edit">
+             <property name="placeholderText">
+              <string>Chọn thư mục để lưu aes_key.bin / iv.bin ...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2">
+            <widget class="QPushButton" name="aes_dir_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0" colspan="2">
+            <widget class="QPushButton" name="btn_aes_key">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Sinh khóa AES</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="2">
+            <widget class="QPushButton" name="btn_iv">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Sinh IV</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_keygen_status">
+          <property name="text">
+           <string>Trạng thái:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="keygen_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_oaep">
+       <attribute name="title">
+        <string>RSA-OAEP</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_oaep">
+        <item>
+         <widget class="QTabWidget" name="oaep_tabs">
+          <property name="currentIndex">
+           <number>1</number>
+          </property>
+          <widget class="QWidget" name="tab_oaep_enc">
+           <attribute name="title">
+            <string>ENCRYPT</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="verticalLayout_oaep_e">
+            <item>
+             <widget class="QGroupBox" name="groupBox_oaep_enc">
+              <property name="title">
+               <string>Mã hóa OAEP (buffer)</string>
+              </property>
+              <layout class="QVBoxLayout" name="verticalLayout_oaep_enc">
+               <item>
+                <layout class="QHBoxLayout" name="horizontalLayout_oaep_enc_type">
+                 <item>
+                  <widget class="QLabel" name="label_enc_input_type">
+                   <property name="text">
+                    <string>Input Type:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="enc_input_type_combo">
+                   <item>
+                    <property name="text">
+                     <string>Hex</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>UTF-8</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QLabel" name="label_pt_in">
+                 <property name="text">
+                  <string>Plaintext:</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="pt_in">
+                 <property name="font">
+                  <font>
+                   <family>Consolas</family>
+                   <pointsize>10</pointsize>
+                  </font>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btn_oaep_encrypt">
+                 <property name="font">
+                  <font>
+                   <bold>true</bold>
+                  </font>
+                 </property>
+                 <property name="text">
+                  <string>ENCRYPT</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QLabel" name="label_ct_out">
+                 <property name="text">
+                  <string>Ciphertext (hex):</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="ct_out">
+                 <property name="font">
+                  <font>
+                   <family>Consolas</family>
+                   <pointsize>10</pointsize>
+                  </font>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QWidget" name="tab_oaep_dec">
+           <attribute name="title">
+            <string>DECRYPT</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="verticalLayout_oaep_d">
+            <item>
+             <widget class="QGroupBox" name="groupBox_oaep_dec">
+              <property name="title">
+               <string>Giải mã OAEP (buffer)</string>
+              </property>
+              <layout class="QVBoxLayout" name="verticalLayout_oaep_dec">
+               <item>
+                <widget class="QLabel" name="label_ct_in">
+                 <property name="text">
+                  <string>Ciphertext (hex):</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="ct_in">
+                 <property name="font">
+                  <font>
+                   <family>Consolas</family>
+                   <pointsize>10</pointsize>
+                  </font>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btn_oaep_decrypt">
+                 <property name="font">
+                  <font>
+                   <bold>true</bold>
+                  </font>
+                 </property>
+                 <property name="text">
+                  <string>DECRYPT</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="horizontalLayout_pt_out_type">
+                 <item>
+                  <widget class="QLabel" name="label_pt_out">
+                   <property name="text">
+                    <string>Plaintext Output:</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="pt_out_type_combo">
+                   <item>
+                    <property name="text">
+                     <string>UTF-8</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>Hex</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="pt_out">
+                 <property name="font">
+                  <font>
+                   <family>Consolas</family>
+                   <pointsize>10</pointsize>
+                  </font>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_hybrid">
+       <attribute name="title">
+        <string>Hybrid (RSA-OAEP + AES-GCM)</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_hybrid">
+        <item>
+         <widget class="QGroupBox" name="groupBox_hybrid_enc">
+          <property name="title">
+           <string>Mã hóa Hybrid (file)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_hybrid_enc">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_hyb_in">
+             <property name="text">
+              <string>File đầu vào:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="hyb_in_edit">
+             <property name="placeholderText">
+              <string>Chọn file cần mã hóa...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="hyb_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_hyb_out">
+             <property name="text">
+              <string>File đầu ra:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="hyb_out_edit">
+             <property name="placeholderText">
+              <string>Chọn nơi lưu gói tin đã mã hóa...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="hyb_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_hybrid_encrypt">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Hybrid ENCRYPT</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="groupBox_hybrid_dec">
+          <property name="title">
+           <string>Giải mã Hybrid (file)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_hybrid_dec">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_hyb_dec_in">
+             <property name="text">
+              <string>File gói tin:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="hyb_dec_in_edit">
+             <property name="placeholderText">
+              <string>Chọn file gói tin cần giải mã...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="hyb_dec_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_hyb_dec_out">
+             <property name="text">
+              <string>File đầu ra:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="hyb_dec_out_edit">
+             <property name="placeholderText">
+              <string>Chọn nơi lưu plaintext sau giải mã...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="hyb_dec_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_hybrid_decrypt">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Hybrid DECRYPT</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_hybrid_status">
+          <property name="text">
+           <string>Trạng thái:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="hybrid_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_kem">
+       <attribute name="title">
+        <string>KEM (RSASVE + HKDF + AES-GCM)</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_kem">
+        <item>
+         <widget class="QGroupBox" name="groupBox_kem_enc">
+          <property name="title">
+           <string>Mã hóa KEM (file)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_kem_enc">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_kem_in">
+             <property name="text">
+              <string>File đầu vào:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="kem_in_edit">
+             <property name="placeholderText">
+              <string>Chọn file cần mã hóa...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="kem_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_kem_out">
+             <property name="text">
+              <string>File đầu ra:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="kem_out_edit">
+             <property name="placeholderText">
+              <string>Chọn nơi lưu gói tin KEM...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="kem_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_kem_encrypt">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>KEM ENCRYPT</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QGroupBox" name="groupBox_kem_dec">
+          <property name="title">
+           <string>Giải mã KEM (file)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_kem_dec">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_kem_dec_in">
+             <property name="text">
+              <string>File gói tin:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="kem_dec_in_edit">
+             <property name="placeholderText">
+              <string>Chọn file gói tin cần giải mã...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="kem_dec_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_kem_dec_out">
+             <property name="text">
+              <string>File đầu ra:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="kem_dec_out_edit">
+             <property name="placeholderText">
+              <string>Chọn nơi lưu plaintext sau giải mã...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="kem_dec_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_kem_decrypt">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>KEM DECRYPT</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_kem_status">
+          <property name="text">
+           <string>Trạng thái:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="kem_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+    <item>
+     <widget class="QGroupBox" name="groupBox_keys">
+      <property name="maximumSize">
+       <size>
+        <width>16777215</width>
+        <height>110</height>
+       </size>
+      </property>
+      <property name="title">
+       <string>Khóa dùng chung (Public / Private)</string>
+      </property>
+      <layout class="QGridLayout" name="gridLayout_keys">
+       <item row="0" column="0">
+        <widget class="QLabel" name="label_pub">
+         <property name="text">
+          <string>Public key:</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="1">
+        <widget class="QLineEdit" name="pub_key_edit">
+         <property name="placeholderText">
+          <string>Đường dẫn tới public key (PEM/DER)...</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="2">
+        <widget class="QPushButton" name="pub_browse">
+         <property name="text">
+          <string>Browse...</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="0">
+        <widget class="QLabel" name="label_priv">
+         <property name="text">
+          <string>Private key:</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="1">
+        <widget class="QLineEdit" name="priv_key_edit">
+         <property name="placeholderText">
+          <string>Đường dẫn tới private key (PEM/DER)...</string>
+         </property>
+        </widget>
+       </item>
+       <item row="1" column="2">
+        <widget class="QPushButton" name="priv_browse">
+         <property name="text">
+          <string>Browse...</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
