@@ -1,41 +1,24 @@
 #pragma once
 
-#if defined(NT_BUILD_EXE) && defined(NT_BUILD_DLL)
-    #error "Select only one: NT_BUILD_EXE or NT_BUILD_DLL"
-#elif !defined(NT_BUILD_EXE) && !defined(NT_BUILD_DLL)
-    #error "Define NT_BUILD_EXE or NT_BUILD_DLL"
-#endif
-
-#if defined(NT_BUILD_DLL)
-    #if defined(_WIN32)
-        #define NT_API extern "C" __declspec(dllexport)
-    #else
-        #define NT_API extern "C" __attribute__((visibility("default")))
-    #endif
-#else
-    #define NT_API
-#endif
-
-#include <cstddef>
-#include <cstdint>
-#include <istream>
 #include <string>
-#include <vector>
 
 #include "helpers.hpp"
 #include "hash_tool.hpp"
 
 using namespace std;
-using namespace hashtool;
 
-// C API for DLL
-#if defined(NT_BUILD_DLL)
-// Fixed-length: out >= 64 bytes, *outlen is set to the digest size.
-// SHAKE: *outlen = requested length (1..1 MiB) on input, out must hold it.
-// Return 1 ok, 0 error.
-NT_API int nt_digest(const char* alg, const unsigned char* msg, size_t len,
-                     unsigned char* out, size_t* outlen);
-NT_API int nt_digest_file(const char* alg, const char* path,
-                          unsigned char* out, size_t* outlen);
-NT_API const char* nt_openssl_version(void);
-#endif
+namespace taskA {
+    // ================= Commands (return the exit code) =================
+    int cmdHash(const string& alg, bool file, const string& input, size_t xofLen);   // A3: -s / -f
+    int cmdBench(const string& alg, size_t xofLen, size_t runs);                     // A5: 64 MiB
+    int cmdAvalanche(const string& alg, size_t xofLen, const string& text);          // A.4
+    int cmdKat(const string& path);                                                  // --kat vectors.json
+
+    // ================= Interactive menu (core logic of the original taskA.cpp) =================
+    void showMenu();
+    int runMenu();
+
+    // ================= Command line =================
+    int usage();
+    int run(int argc, char** argv);      // no arguments -> menu
+}

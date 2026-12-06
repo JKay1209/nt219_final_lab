@@ -15,7 +15,7 @@ namespace hashtool {
 
     enum AlgFlag : int { ALG_OK = 1, ALG_XOF = 2, ALG_LEGACY = 4 };
 
-    // ================= algorithm policy =================
+    // ================= algorithm =================
     vector<string> listAlgs();                // allowed SHA-2 / SHA-3 / SHAKE names provided by OpenSSL (no legacy)
     bool isAllowed(const string& alg);        // exact allowlist (SHA-2, SHA-3, SHAKE, + MD5/SHA1 legacy)
     bool isLegacy(const string& alg);         // MD5, SHA1: only for the Task C attacks

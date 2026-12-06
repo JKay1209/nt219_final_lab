@@ -12,6 +12,7 @@ using namespace std;
 namespace hashtool {
 
     // ================= algorithm =================
+
     const set<string>& allowlist() {
         static const set<string> s = {
             "SHA224", "SHA256", "SHA384", "SHA512", "SHA512-256",
@@ -24,9 +25,10 @@ namespace hashtool {
 
     void collectAlg(EVP_MD* md, void* arg) {
         const char* n = EVP_MD_get0_name(md);
-        if (n && isAllowed(n) && !isLegacy(n)) static_cast<set<string>*>(arg)->insert(n);
+        if (n && isAllowed(n) && !isLegacy(n)) 
+            static_cast<set<string>*>(arg)->insert(n);
     }
-
+    
 
     bool isAllowed(const string& a) { return allowlist().count(a) > 0; }
     bool isLegacy(const string& a) { return a == "MD5" || a == "SHA1"; }
@@ -35,9 +37,10 @@ namespace hashtool {
     }
 
     int algFlags(const string& a) {
-        if (!isAllowed(a)) return 0;
+        if (!isAllowed(a)) 
+            return 0;
         int f = ALG_OK;
-        if (isXof(a))
+        if (isXof(a)) 
             f |= ALG_XOF;
         if (isLegacy(a)) 
             f |= ALG_LEGACY;
@@ -67,7 +70,8 @@ namespace hashtool {
 
     bool Hasher::init(const string& alg, size_t xofLen) {
         p_.reset();
-        if (!isAllowed(alg)) return false;                         // never fetch arbitrary names
+        if (!isAllowed(alg)) 
+            return false;                         // never fetch arbitrary names
         auto p = make_unique<Impl>();
         p->md.reset(EVP_MD_fetch(nullptr, alg.c_str(), nullptr));  // OpenSSL 3 provider lookup
         p->ctx.reset(EVP_MD_CTX_new());
@@ -76,42 +80,55 @@ namespace hashtool {
             return false;
         }
         p->xof = EVP_MD_xof(p->md.get()) != 0;
-        if (p->xof && (xofLen < 1 || xofLen > MAX_XOF)) return false;
+        if (p->xof && (xofLen < 1 || xofLen > MAX_XOF)) 
+            return false;
         p->xlen = xofLen;
         p_ = std::move(p);
         return true;
     }
 
     bool Hasher::update(const void* data, size_t len) {
-        if (!p_ || p_->done || (!data && len)) return false;
-        if (len == 0) return true;
+        if (!p_ || p_->done || (!data && len)) 
+            return false;
+        if (len == 0) 
+            return true;
         bool ok = EVP_DigestUpdate(p_->ctx.get(), data, len) == 1;
-        if (!ok) ERR_clear_error();
+        if (!ok) 
+            ERR_clear_error();
         return ok;
     }
 
     bool Hasher::final(Bytes& out) {
         out.clear();
-        if (!p_ || p_->done) return false;
+        if (!p_ || p_->done)
+            return false;
         p_->done = true;
         bool ok;
         if (p_->xof) {
             out.assign(p_->xlen, 0);
             ok = EVP_DigestFinalXOF(p_->ctx.get(), out.data(), p_->xlen) == 1;   // caller chooses length
-        } else {
+        } 
+        else {
             out.assign(EVP_MAX_MD_SIZE, 0);
             unsigned int n = 0;
             ok = EVP_DigestFinal_ex(p_->ctx.get(), out.data(), &n) == 1;
             out.resize(n);
         }
-        if (!ok) { ERR_clear_error(); out.clear(); }
+        if (!ok) { 
+            ERR_clear_error(); 
+            out.clear(); 
+        }
         return ok;
     }
 
     bool Hasher::copyTo(Hasher& dst) const {
-        if (!p_ || p_->done || &dst == this) return false;
+        if (!p_ || p_->done || &dst == this) 
+            return false;
         auto q = make_unique<Impl>();
-        if (EVP_MD_up_ref(p_->md.get()) != 1) { ERR_clear_error(); return false; }
+        if (EVP_MD_up_ref(p_->md.get()) != 1) {
+            ERR_clear_error(); 
+            return false; 
+        }
         q->md.reset(p_->md.get());
         q->ctx.reset(EVP_MD_CTX_new());
         if (!q->ctx || EVP_MD_CTX_copy_ex(q->ctx.get(), p_->ctx.get()) != 1) {
@@ -127,8 +144,10 @@ namespace hashtool {
     bool Hasher::finalized() const { return p_ && p_->done; }
 
     size_t Hasher::digestSize() const {
-        if (!p_) return 0;
-        if (p_->xof) return p_->xlen;
+        if (!p_) 
+            return 0;
+        if (p_->xof) 
+            return p_->xlen;
         int n = EVP_MD_get_size(p_->md.get());
         return n > 0 ? static_cast<size_t>(n) : 0;
     }
@@ -136,7 +155,7 @@ namespace hashtool {
     size_t Hasher::blockSize() const {
         if (!p_) 
             return 0;
-        int n = EVP_MD_get_block_size(p_->md.get());     
+        int n = EVP_MD_get_block_size(p_->md.get());              // 64/128 for SHA-2, the rate for SHA-3
         return n > 0 ? static_cast<size_t>(n) : 0;
     }
 
@@ -153,7 +172,7 @@ namespace hashtool {
         if (isXof(alg)) { 
             out.clear(); 
             return false; 
-        }            
+        }           
         return digest(alg, m.data(), m.size(), 0, out);
     }
 
@@ -172,24 +191,28 @@ namespace hashtool {
         return f && digestStream(alg, f, xofLen, out);
     }
 
+    bool digestBits(const string& alg, const unsigned char* m, size_t n, size_t bits, uint64_t& v) {
+        Bytes d;
+        if (bits < 1 || bits > 64 || isXof(alg) || !digest(alg, m, n, 0, d) || d.size() < 8) 
+            return false;
+        v = getBE(d.data(), 8) >> (64 - bits);                    // first `bits` bits, big-endian
+        return true;
+    }
+
     // HMAC(K, m) = H((K' ^ opad) || H((K' ^ ipad) || m)); block size B comes from the algorithm
     bool hmac(const string& alg, const Bytes& key, const Bytes& msg, Bytes& out) {
         out.clear();
         if (isXof(alg) || isLegacy(alg)) 
             return false;
-
         Hasher inner, outer;
         if (!inner.init(alg) || !outer.init(alg)) 
             return false;
-
         const size_t B = inner.blockSize();
         if (B == 0) 
             return false;
-
         Bytes k = key;
         if (k.size() > B && !digest(alg, key, k)) 
-            return false;    
-
+            return false;   // long keys are hashed first
         k.resize(B, 0);
         Bytes ip(B), op(B), ih;
         for (size_t i = 0; i < B; ++i) { 

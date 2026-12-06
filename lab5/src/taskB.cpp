@@ -1,5 +1,4 @@
 #include "taskB.hpp"
-#include "hash_tool.hpp"
 
 #include <cstring>
 #include <memory>
@@ -14,6 +13,7 @@ struct nt_ctx {
     Hasher h;
 };
 
+
 // copy a result into the caller's buffer
 int deliver(bool ok, const Bytes& r, unsigned char* out, size_t* outlen) {
     if (!ok || r.empty()) return 0;
@@ -21,6 +21,7 @@ int deliver(bool ok, const Bytes& r, unsigned char* out, size_t* outlen) {
     *outlen = r.size();
     return 1;
 }
+
 
 NT_API int nt_digest(const char* alg, const unsigned char* msg, size_t len, unsigned char* out, size_t* outlen) {
     try {
