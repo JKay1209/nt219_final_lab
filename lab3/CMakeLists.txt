@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.20)
 project(rsa LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -33,7 +33,7 @@ add_library(rsa_modes STATIC
 target_include_directories(rsa_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(rsa_modes PUBLIC OpenSSL::Crypto Threads::Threads)
 if(WIN32)
-  target_link_libraries(rsa_modes PUBLIC ws2_32 crypt32)
+  target_link_libraries(rsa_modes PUBLIC ws2_32 crypt32 bcrypt)
 endif()
 
 set(KEYS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/keys")

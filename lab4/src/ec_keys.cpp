@@ -394,7 +394,7 @@ namespace ec_keys {
             (ok ? pass : fail)++;
         };
 
-        cout << "--- B-T1..B-T3, B-T7: nine algorithms (RSA-4096 may take a while) ---\n";
+        cout << "--- B-T1, B-T2, B-T3, B-T7: nine algorithms ---\n";
         for (const string& alg : algorithms()) {
             const string sub = dir + "/" + alg;
             Key key = generateKey(alg);
