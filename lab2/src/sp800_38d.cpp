@@ -69,7 +69,7 @@ namespace aes_crypto::aesmodes
 
     // Construction
     SP_800_38D::SP_800_38D(const Bytes& key, unique_ptr<BlockCipher> cipher, bool verbose)
-        : key_(key), cipher_(move(cipher)), verbose_(verbose), h_{}
+        : key_(key), cipher_(std::move(cipher)), verbose_(verbose), h_{}
     {
         if (key_.size() != 16 && key_.size() != 24 && key_.size() != 32)
             throw invalid_argument("Invalid AES key length. Supported lengths are 16, 24, or 32 bytes.");

@@ -37,7 +37,7 @@ done
 if [[ ! -x "$EXE" ]]; then
     echo "[ERROR] rsa_tool not found."
     echo "Please build Lab 3 first:"
-    echo "bash scripts/ubuntu/build_linux.sh"
+    echo "bash scripts/ubuntu/build_ubuntu.sh"
     exit 1
 fi
 

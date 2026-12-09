@@ -58,13 +58,13 @@ done
 # Compiler-specific setup
 case "$COMPILER" in
     gcc)
-        BUILD_DIR="ubuntu_gcc"
+        BUILD_DIR="build/ubuntu_gcc"
         CMAKE_CXX_COMPILER=""
         CRYPTOPP_COMPILER_SUBDIR="gcc"
         OPENSSL_COMPILER_SUBDIR="gcc"
         ;;
     clang)
-        BUILD_DIR="ubuntu_clang"
+        BUILD_DIR="build/ubuntu_clang"
         CMAKE_CXX_COMPILER="-DCMAKE_CXX_COMPILER=clang++"
         CRYPTOPP_COMPILER_SUBDIR="clang"
         OPENSSL_COMPILER_SUBDIR="clang"
