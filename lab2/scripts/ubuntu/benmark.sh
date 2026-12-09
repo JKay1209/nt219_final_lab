@@ -41,7 +41,7 @@ if [[ ! -x "$EXE" ]]; then
     exit 1
 fi
 
-OUTPUT_DIR="$LAB_DIR/outputs/ubuntu"
+OUTPUT_DIR="$LAB_DIR/outputs/ubuntu/benmark"
 mkdir -p "$OUTPUT_DIR"
 
 CSV="$OUTPUT_DIR/bench_lab2_ubuntu.csv"
