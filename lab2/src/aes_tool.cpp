@@ -651,27 +651,31 @@ static int cmdBench(const Args& a)
 {
     using clk = chrono::steady_clock;
     const size_t runs = toSize(a.get("runs", "30"), "--runs");
-    if (runs < 2) throw Error("--runs must be >= 2");
+    if (runs < 2) 
+        throw Error("--runs must be >= 2");
     const bool quick = a.flag("quick");
 
     vector<size_t> sizes = {1 << 10, 16 << 10, 256 << 10, 1 << 20};
     vector<string> modes = {"ecb", "cbc", "cfb", "ofb", "ctr", "ccm", "gcm"};
     if (a.has("mode"))
     {
-        if (!validMode(a.get("mode"))) throw Error("--mode must be ecb|cbc|cfb|ofb|ctr|ccm|gcm");
+        if (!validMode(a.get("mode"))) 
+            throw Error("--mode must be ecb|cbc|cfb|ofb|ctr|ccm|gcm");
         modes = {a.get("mode")};
     }
     if (a.has("size"))
     {
         size_t sz = toSize(a.get("size"), "--size");
-        if (sz < 16) throw Error("--size must be >= 16 bytes");
+        if (sz < 16) 
+            throw Error("--size must be >= 16 bytes");
         sizes = {sz};
     }
     const bool fixedKey = a.has("key") || a.has("key-hex");
     Bytes userKey;
     if (fixedKey) userKey = loadKey(a);
     const size_t maxOps = toSize(a.get("max-ops", "200"), "--max-ops");
-    if (maxOps < 1) throw Error("--max-ops must be >= 1");
+    if (maxOps < 1) 
+        throw Error("--max-ops must be >= 1");
     const double warmSec = a.has("warmup") ? stod(a.get("warmup")) : (quick ? 0.1 : 0.5);
 
     string csv = "mode,dir,size_bytes,ops_per_block,runs,thr_mean_MBps,thr_median_MBps,thr_sd,thr_ci95,"
@@ -683,10 +687,14 @@ static int cmdBench(const Args& a)
         Opts o;
         o.mode = m;
         o.key = fixedKey ? userKey : randomBytes(16);
-        o.iv = randomBytes(defaultIvLen(m));
+        o.iv = randomBytes(m == "ccm" ? 7 : defaultIvLen(m));
         Bytes tmp = randomBytes(1024), pt(sz);
-        for (size_t i = 0; i < sz; ++i) pt[i] = tmp[i % 1024];
-        if (m == "ecb" || m == "cbc") { o.pad = false; pt.resize(sz / 16 * 16); }
+        for (size_t i = 0; i < sz; ++i) 
+            pt[i] = tmp[i % 1024];
+        if (m == "ecb" || m == "cbc") { 
+            o.pad = false; 
+            pt.resize(sz / 16 * 16); 
+        }
         const size_t eff = pt.size();
         Bytes ref = encryptCore(o, pt);
 

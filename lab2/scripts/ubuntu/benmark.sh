@@ -14,7 +14,7 @@
 set -Eeuo pipefail
 
 LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BUILD_DIR="$LAB_DIR/ubuntu_gcc"
+BUILD_DIR="$LAB_DIR/build/ubuntu_gcc"
 EXE="$BUILD_DIR/aes_tool"
 
 RUNS=30

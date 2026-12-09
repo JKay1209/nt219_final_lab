@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/jiakie/NT219/nt219_final_lab/lab1/ubuntu_gcc/_deps/catch2-subbuild/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
