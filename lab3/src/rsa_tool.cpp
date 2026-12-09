@@ -175,7 +175,6 @@ NT_API void nt_rsa_free(uint8_t* p, size_t len) {
 // ============================================================================
 #if defined(NT_BUILD_EXE)
 const size_t MAX_OS2IP_BYTES = 1024;  
-const size_t MAX_DEC_DIGITS  = 10000;
 
 struct Error : runtime_error {
     int code;

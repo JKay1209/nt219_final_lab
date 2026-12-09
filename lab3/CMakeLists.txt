@@ -167,6 +167,9 @@ if(BUILD_TESTS)
         target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
         target_include_directories(test_core PRIVATE ${NT_INC})
         target_link_libraries(test_core PRIVATE rsa_modes Catch2::Catch2WithMain)
+        include(Catch)
+        catch_discover_tests(test_core)
+
         if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
             target_compile_options(test_core PRIVATE -Wno-c2y-extensions)
         endif()
@@ -187,17 +190,4 @@ if(BUILD_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake
         )
     endif()
-endif()
-
-# =============================================================================
-# Installation (Optional)
-# =============================================================================
-install(TARGETS rsa_tool RUNTIME DESTINATION bin)
-if(BUILD_DLL)
-    install(TARGETS rsa_core
-        ARCHIVE DESTINATION lib
-        LIBRARY DESTINATION lib
-        RUNTIME DESTINATION bin
-    )
-    install(FILES include/rsa_tool.hpp include/cryptopp.hpp DESTINATION include)
 endif()

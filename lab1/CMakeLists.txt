@@ -182,16 +182,3 @@ if(BUILD_TESTS)
         )
     endif()
 endif()
-
-# =============================================================================
-# Installation (Optional)
-# =============================================================================
-install(TARGETS aes_tool RUNTIME DESTINATION bin)
-if(BUILD_DLL)
-    install(TARGETS aes_core
-        ARCHIVE DESTINATION lib
-        LIBRARY DESTINATION lib
-        RUNTIME DESTINATION bin
-    )
-    install(FILES include/aes_tool.hpp include/cryptopp.hpp DESTINATION include)
-endif()
