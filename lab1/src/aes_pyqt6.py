@@ -17,24 +17,37 @@ from PyQt6.QtWidgets import (
 # ============================================================
 cwd = os.path.dirname(os.path.abspath(__file__))
 
-DLL_PATH = os.path.abspath("..\\lab1\\build\\window_gcc\\lib\\libaes_core.dll")
+# ---------- Pick library name / path per platform ----------
+if sys.platform == "win32":
+    LIB_NAME = "libaes_core.dll"
+    BUILD_SUBDIRS = ["window_gcc", "window_clang", "window_msvc"]
+    EXTRA_DLL_DIRS = [r"C:\\msys64\\mingw64\\bin"]
+    
+elif sys.platform == "linux":
+    LIB_NAME = "libaes_core.so"
+    BUILD_SUBDIRS = ["ubuntu_gcc", "ubuntu_clang"]
+    EXTRA_DLL_DIRS = []
 
-if not os.path.isfile(DLL_PATH):
-    fallback_path = r"D:\\UIT\\NT219_MMH\\nt219_lab\\lab1\\build\\window_gcc\\lib\\libaes_core.dll"
-    if os.path.isfile(fallback_path):
-        DLL_PATH = fallback_path
-    else:
-        raise FileNotFoundError(f"Không tìm thấy DLL tại: {DLL_PATH}")
 
-DLL_DIRS = [
-    os.path.dirname(DLL_PATH),
-    r"C:\\msys64\\mingw64\\bin",
-]
+def _find_lib() -> str:
+    # <lab>/build/<platform_compiler>/lib/<LIB_NAME>
+    lab_dir = os.path.abspath(os.path.join(cwd, ".."))
+    for sub in BUILD_SUBDIRS:
+        p = os.path.join(lab_dir, "build", sub, "lib", LIB_NAME)
+        if os.path.isfile(p):
+            return p
+    raise FileNotFoundError(
+        f"Không tìm thấy {LIB_NAME}. Build trước hoặc đặt biến môi trường AES_CORE_LIB."
+    )
 
+DLL_PATH = _find_lib()
+
+# add_dll_directory exists only on Windows
 dll_directory_handles = []
-for d in DLL_DIRS:
-    if os.path.isdir(d):
-        dll_directory_handles.append(os.add_dll_directory(d))
+if sys.platform == "win32":
+    for d in [os.path.dirname(DLL_PATH), *EXTRA_DLL_DIRS]:
+        if os.path.isdir(d):
+            dll_directory_handles.append(os.add_dll_directory(d))
 
 try:
     aes_lib = CDLL(DLL_PATH)

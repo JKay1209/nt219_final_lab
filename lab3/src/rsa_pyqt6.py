@@ -15,25 +15,34 @@ from PyQt6.QtWidgets import (
 # ============================================================
 cwd = os.path.dirname(os.path.abspath(__file__))
 
-DLL_PATH = os.path.abspath("..\\lab3\\build\\window_gcc\\lib\\librsa_core.dll")
+if sys.platform == "win32":
+    LIB_NAME = "librsa_core.dll"
+    BUILD_SUBDIR = ["window_gcc", "window_clang", "window_msvc"]
+    EXTRA_DLL = [r"C:\\msys64\\mingw64\\bin",
+                 r"D:\\UIT\\NT219_MMH\\libs\\openssl-4.0.2\\gcc\\bin"]
+    
+elif sys.platform == "linux":
+    LIB_NAME = "librsa_core.so"
+    BUILD_SUBDIR = ["ubuntu_gcc", "ubuntu_clang"]
+    EXTRA_DLL = ["/usr/lib/"]
 
-if not os.path.isfile(DLL_PATH):
-    fallback_path = r"D:\\UIT\\NT219_MMH\\nt219_lab\\lab3\\build\\window_gcc\\lib\\librsa_core.dll"
-    if os.path.isfile(fallback_path):
-        DLL_PATH = fallback_path
-    else:
-        raise FileNotFoundError(f"Không tìm thấy DLL tại: {DLL_PATH}")
+def _find_lib() -> str:
+    lab_dir = os.path.abspath(os.path.join(cwd, ".."))
+    for sub in BUILD_SUBDIR:
+        file = os.path.join(lab_dir, "build", sub, "lib", LIB_NAME)
+        if os.path.isfile(file):
+            return file
+    raise FileNotFoundError(
+        f"Không tìm thấy {LIB_NAME}. Build trước hoặc đặt biến môi trường AES_CORE_LIB."
+    ) 
 
-DLL_DIRS = [
-    os.path.dirname(DLL_PATH),
-    r"C:\\msys64\\mingw64\\bin",
-    r"D:\\UIT\\NT219_MMH\\libs\\openssl-4.0.2\\gcc\\bin"
-]
+DLL_PATH = _find_lib()
 
 dll_directory_handles = []
-for d in DLL_DIRS:
-    if os.path.isdir(d):
-        dll_directory_handles.append(os.add_dll_directory(d))
+if sys.platform == "win32":
+    for d in [os.path.dirname(DLL_PATH), *EXTRA_DLL_DIRS]:
+        if os.path.isdir(d):
+            dll_directory_handles.append(os.add_dll_directory(d))
 
 try:
     rsa_lib = CDLL(DLL_PATH)
