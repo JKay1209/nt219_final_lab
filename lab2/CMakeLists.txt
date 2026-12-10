@@ -50,7 +50,7 @@ message(STATUS "Platform: ${PLATFORM_NAME}, Compiler: ${COMPILER_NAME}")
 # the default folder of the compiler currently in use.
 if(NOT OPENSSL_ROOT_DIR)
     if(WIN32)
-        set(_ossl_base "D:/UIT/NT219/libs/openssl")
+        set(_ossl_base "D:/UIT/NT219_MMH/libs/openssl-4.0.2")
     else()
         set(_ossl_base "$ENV{HOME}/NT219/libs/openssl")
     endif()

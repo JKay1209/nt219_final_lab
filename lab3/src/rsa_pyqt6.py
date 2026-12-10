@@ -40,7 +40,7 @@ DLL_PATH = _find_lib()
 
 dll_directory_handles = []
 if sys.platform == "win32":
-    for d in [os.path.dirname(DLL_PATH), *EXTRA_DLL_DIRS]:
+    for d in [os.path.dirname(DLL_PATH), *EXTRA_DLL]:
         if os.path.isdir(d):
             dll_directory_handles.append(os.add_dll_directory(d))
 

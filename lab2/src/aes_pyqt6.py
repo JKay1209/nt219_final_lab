@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
 cwd = os.path.dirname(os.path.abspath(__file__))
 
 if sys.platform == "win32":
-    LIB_NAME = "aes_core.dll"
+    LIB_NAME = "libaes_core.dll"
     BUILD_SUBDIRS = ["window_gcc", "window_clang", "window_msvc"]
     EXTRA_DLL_DIRS = [r"C:\\msys64\\mingw64\\bin"]
 
@@ -36,7 +36,7 @@ def _find_lib() -> str:
         if os.path.isfile(p):
             return p
     raise FileNotFoundError(
-        f"Không tìm thấy {LIB_NAME}. Build trước hoặc đặt biến môi trường AES_CORE_LIB."
+        f"Không tìm thấy {LIB_NAME}"
     )
 
 DLL_PATH = _find_lib()

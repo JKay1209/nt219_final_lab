@@ -420,10 +420,12 @@ int taskE::decryptCore(const string& privPath, const string& inPath, const strin
 
     Bytes ct(H.begin() + 10, H.begin() + 10 + static_cast<long>(klen));
     Bytes id(H.begin() + 10 + static_cast<long>(klen), H.begin() + 42 + static_cast<long>(klen));
-    if (!checkKemCt(G(sk), ct))                  // wrong length, 0 or >= n: rejected before HKDF
-        return badFormat("invalid kem_ct");
+    
     if (id != keyId(G(sk)))                      // package is for another key
         return ST_CRYPTO;
+    
+    if (!checkKemCt(G(sk), ct))                  // wrong length, 0 or >= n: rejected before HKDF
+        return badFormat("invalid kem_ct");
 
     // decapsulation does not detect a modified kem_ct: it just gives another Z. AES-GCM detects it.
     Bytes Z, K;

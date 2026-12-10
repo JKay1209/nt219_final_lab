@@ -1,5 +1,4 @@
-.gitignore
-.vscode/
+.*
 build/
 docs/
 lab3/keys/
