@@ -227,7 +227,7 @@ Task A (BIGNUM, so thap phan khong dau)
 
 Task B (khoa RSA)
    rsa-params --bits 128..1024    (Educational)
-   keygen --bits 2048|3072|4096 [--out-dir D] [--force]
+   keygen --bits 2048|3072|4096 [--out-dir D]
    key-convert --type public|private --in F --out F --outform PEM|DER
    key-info --pub F
    key-check --priv F --pub F
@@ -239,13 +239,13 @@ Task B (khoa RSA)
    oaep-demo [--pub F --priv F]           (random genkey 3072 bit)
 
  Task D (RSA-OAEP + AES-256-GCM)
-   encrypt --pub F --in F --out F [--force]
-   decrypt --priv F --in F --out F [--force]
+   encrypt --pub F --in F --out F 
+   decrypt --priv F --in F --out F 
    hybrid-selftest                        (D-T1..D-T10)
 
  Task E (RSASVE KEM + HKDF + AES-256-GCM)
-   kem-encrypt --pub F --in F --out F [--force]
-   kem-decrypt --priv F --in F --out F [--force]
+   kem-encrypt --pub F --in F --out F
+   kem-decrypt --priv F --in F --out F
    kem-selftest                           (E-T1..E-T9)
 
 Exit code: 0 ok, 1 usage/input, 2 I/O, 3 malformed data, 4 crypto failure, 5 internal

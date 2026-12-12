@@ -80,7 +80,7 @@ namespace sigfile {
         }
 
         // write to <out>.part, then rename
-        int writeOut(const string& out, const Bytes& data, bool force) {
+        int writeOut(const string& out, const Bytes& data) {
             const string part = out + ".part";
             if (!writeFile(part, data)) {
                 removeFile(part);
@@ -88,10 +88,7 @@ namespace sigfile {
                 return ST_IO;
             }
             error_code ec;
-            if (fileExists(out)) {
-                if (!force) { removeFile(part); cerr << "ERROR: output already exists: " << out << " (use --force)\n"; return ST_IO; }
-                filesystem::remove(out, ec);
-            }
+
             filesystem::rename(part, out, ec);
             if (ec) { removeFile(part); cerr << "ERROR: cannot create " << out << "\n"; return ST_IO; }
             return ST_OK;
@@ -154,7 +151,7 @@ namespace sigfile {
     }
 
     // ================= D-F1 =================
-    int cmdSign(const string& algName, const string& privPath, const string& inPath, const string& outPath, bool force) {
+    int cmdSign(const string& algName, const string& privPath, const string& inPath, const string& outPath) {
         const Alg* a = byName(algName);
         if (!a) {
             cerr << "ERROR: --alg must be one of:";
@@ -162,11 +159,9 @@ namespace sigfile {
             cerr << "\n";
             return ST_USAGE;
         }
+
         if (!fileExists(privPath) || !fileExists(inPath)) { cerr << "ERROR: file not found\n"; return ST_IO; }
-        if (!force && fileExists(outPath)) {
-            cerr << "ERROR: output already exists: " << outPath << " (use --force)\n";
-            return ST_IO;
-        }
+
         Key sk = loadKey(privPath, true);
         if (!sk) return ST_FORMAT;
         if (!keyMatches(*a, G(sk))) { cerr << "ERROR: key type does not match " << a->name << "\n"; return ST_FORMAT; }
@@ -185,7 +180,7 @@ namespace sigfile {
             return ST_INTERNAL;
         }
 
-        rc = writeOut(outPath, serialize(a->id, keyId, sig), force);
+        rc = writeOut(outPath, serialize(a->id, keyId, sig));
         if (rc != ST_OK) return rc;
         cout << "Signed (" << a->name << ", " << sig.size() << " bytes) -> " << outPath << "\nKey ID    : " << toHex(keyId) << "\n";
         return ST_OK;
@@ -279,7 +274,7 @@ namespace sigfile {
 
         auto sign = [&](const char* alg, const string& priv, const string& out) {
             Silence s;
-            return cmdSign(alg, priv, msg, out, true);
+            return cmdSign(alg, priv, msg, out);
         };
         auto verify = [&](const string& pub, const string& in, const string& sig) {
             Silence s;

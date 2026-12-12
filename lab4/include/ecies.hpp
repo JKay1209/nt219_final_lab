@@ -15,10 +15,8 @@ using namespace std;
 namespace ecies {
     // ================= Commands =================
     int cmdEcdhSelfTest(const string& curve);                                            // C-F1 (P-256, P-384, secp256k1)
-    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath,
-                   bool force);                                                         // C-F3
-    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath,
-                   bool force);                                                         // C-F4
+    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath);                                                         // C-F3
+    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath);                                                         // C-F4
 
     int runSelfTest();                                                                  // C-T1..C-T9
 }

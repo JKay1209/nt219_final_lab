@@ -199,7 +199,7 @@ namespace ec_keys {
     static const char* FILES[] = {"private.pem", "private.der", "public.pem", "public.der"};
 
     // B-F1
-    int cmdKeygen(const string& alg, const string& outDir, bool force) {
+    int cmdKeygen(const string& alg, const string& outDir) {
         if (!isAlgorithm(alg)) {
             cerr << "ERROR: --alg must be one of:";
             for (const string& a : algorithms()) cerr << " " << a;
@@ -207,13 +207,6 @@ namespace ec_keys {
             return ST_USAGE;
         }
         const string dir = outDir.empty() ? "." : outDir;
-        if (!force)
-            for (const char* f : FILES)
-                if (fileExists((filesystem::path(dir) / f).string())) {
-                    cerr << "ERROR: refusing to overwrite " << (filesystem::path(dir) / f).string()
-                        << " (use --force)\n";
-                    return ST_IO;
-                }
         Key key = generateKey(alg);
         if (!key) {
             cerr << "ERROR: key generation failed\n";
@@ -313,13 +306,10 @@ namespace ec_keys {
     }
 
     // B-F4
-    int cmdPubImport(const string& curve, const string& pointHex, const string& out, bool pem, bool force) {
+    int cmdPubImport(const string& curve, const string& pointHex, const string& out, bool pem) {
         Bytes raw;
-        if (!fromHex(pointHex, raw, 1024)) return ST_USAGE;
-        if (!force && fileExists(out)) {
-            cerr << "ERROR: output already exists: " << out << " (use --force)\n";
-            return ST_IO;
-        }
+        if (!fromHex(pointHex, raw, 1024)) 
+            return ST_USAGE;
         int status = ST_OK;
         string why;
         Key k = importPublic(curve, raw, status, why);

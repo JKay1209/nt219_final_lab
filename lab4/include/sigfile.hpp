@@ -36,8 +36,7 @@ namespace sigfile {
     bool buildTbs(unsigned char alg, const Bytes& keyId, const Bytes& fileDigest, Bytes& tbs);
 
     // ================= Commands (return the exit code) =================
-    int cmdSign(const string& alg, const string& privPath, const string& inPath, const string& outPath,
-                bool force);                                                              // D-F1
+    int cmdSign(const string& alg, const string& privPath, const string& inPath, const string& outPath);                                                              // D-F1
 
     // D-F2 (0 VALID, 4 INVALID). strict (E-F2, ECDSA only): reject a high-s (malleable) signature
     // instead of accepting it with a warning; ignored for algorithms without a notion of low-s.

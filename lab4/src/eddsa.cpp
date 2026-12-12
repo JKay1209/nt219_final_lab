@@ -521,7 +521,7 @@ namespace eddsa {
 
         auto sign = [&](const char* alg, const string& priv, const string& out) {
             Silence s;
-            return sigfile::cmdSign(alg, priv, msg, out, true);
+            return sigfile::cmdSign(alg, priv, msg, out);
         };
         auto verify = [&](const string& pub, const string& in, const string& sig) {
             Silence s;

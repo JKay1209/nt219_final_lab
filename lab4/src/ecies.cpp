@@ -142,12 +142,8 @@ namespace ecies {
             ~PartFile() { if (!keep) removeFile(path); }
         };
 
-        bool commit(const string& part, const string& out, bool force) {
+        bool commit(const string& part, const string& out) {
             error_code ec;
-            if (fileExists(out)) {
-                if (!force) return false;
-                filesystem::remove(out, ec);
-            }
             filesystem::rename(part, out, ec);
             return !ec;
         }
@@ -194,15 +190,12 @@ namespace ecies {
     }
 
     // ================= C-F3 =================
-    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath, bool force) {
+    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath) {
         if (!fileExists(pubPath) || !fileExists(inPath)) {
             cerr << "ERROR: file not found\n";
             return ST_IO;
         }
-        if (!force && fileExists(outPath)) {
-            cerr << "ERROR: output already exists: " << outPath << " (use --force)\n";
-            return ST_IO;
-        }
+
         Key rk = loadKey(pubPath, false);
         if (!rk) return ST_FORMAT;
         const string alg = keyAlg(G(rk));
@@ -271,22 +264,19 @@ namespace ecies {
         out.flush();
         if (!out) { cerr << "ERROR: write failed\n"; return ST_IO; }
         out.close();
-        if (!commit(part.path, outPath, force)) { cerr << "ERROR: cannot create output\n"; return ST_IO; }
+        if (!commit(part.path, outPath)) { cerr << "ERROR: cannot create output\n"; return ST_IO; }
         part.keep = true;
         cout << "Encrypted (mode " << mode << ", " << alg << ") -> " << outPath << "\n";
         return ST_OK;
     }
 
     // ================= C-F4 =================
-    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath, bool force) {
+    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath) {
         if (!fileExists(privPath) || !fileExists(inPath)) {
             cerr << "ERROR: file not found\n";
             return ST_IO;
         }
-        if (!force && fileExists(outPath)) {
-            cerr << "ERROR: output already exists: " << outPath << " (use --force)\n";
-            return ST_IO;
-        }
+
         Key sk = loadKey(privPath, true);
         if (!sk) return ST_FORMAT;
         const string alg = keyAlg(G(sk));
@@ -366,9 +356,15 @@ namespace ecies {
         if (!in) { cerr << FAIL_MSG; return ST_IO; }
         if (!g.finishDec(tag)) { cerr << FAIL_MSG; return ST_CRYPTO; }          // .part is removed by the guard
         out.flush();
-        if (!out) { cerr << "ERROR: write failed\n"; return ST_IO; }
+        if (!out) { 
+            cerr << "ERROR: write failed\n"; 
+            return ST_IO; 
+        }
         out.close();
-        if (!commit(part.path, outPath, force)) { cerr << "ERROR: cannot create output\n"; return ST_IO; }
+        if (!commit(part.path, outPath)) { 
+            cerr << "ERROR: cannot create output\n"; 
+            return ST_IO; 
+        }
         part.keep = true;
         cout << "Decrypted -> " << outPath << "\n";
         return ST_OK;
@@ -458,8 +454,8 @@ namespace ecies {
         auto roundTrip = [&](const string& kd, const char* pub, const char* priv, size_t size) {
             if (!makeFile(in, size)) return false;
             Silence s;
-            int e = cmdEncrypt(kd + "/" + pub, in, pkg, true);
-            int d = cmdDecrypt(kd + "/" + priv, pkg, res, true);
+            int e = cmdEncrypt(kd + "/" + pub, in, pkg);
+            int d = cmdDecrypt(kd + "/" + priv, pkg, res);
             return e == ST_OK && d == ST_OK && fileEq(in, res);
         };
 
@@ -482,7 +478,7 @@ namespace ecies {
         auto makePkg = [&](const char* alg, Bytes& out) {
             if (!makeFile(in, 100)) return false;
             Silence s;
-            return cmdEncrypt(dir + "/" + alg + "/public.pem", in, pkg, true) == ST_OK && readFile(pkg, out);
+            return cmdEncrypt(dir + "/" + alg + "/public.pem", in, pkg) == ST_OK && readFile(pkg, out);
         };
         auto tryDec = [&](const Bytes& data, const string& privPath) {        // -1 if an output was left behind
             const string m = dir + "/m.pkg", o = dir + "/m.out";
@@ -490,7 +486,7 @@ namespace ecies {
             removeFile(o);
             removeFile(o + ".part");
             int rc;
-            { Silence s; rc = cmdDecrypt(privPath, m, o, true); }
+            { Silence s; rc = cmdDecrypt(privPath, m, o); }
             return (fileExists(o) || fileExists(o + ".part")) ? -1 : rc;
         };
 

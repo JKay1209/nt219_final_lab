@@ -123,20 +123,20 @@ ec-invalid-curve-demo
     C = P-256 | P-384 | secp256k1
 
 Task B (EC keys)
-keygen --alg ALG --out-dir D [--force]
+keygen --alg ALG --out-dir D
     ALG = rsa-2048|rsa-3072|rsa-4096|P-256|P-384|secp256k1|X25519|Ed25519|Ed448
 key-info --pub F
 key-check --priv F --pub F
-pub-import --curve C --point HEX --out F [--outform PEM|DER] [--force]
+pub-import --curve C --point HEX --out F [--outform PEM|DER]
 
 Task C (ECDH, X25519, ECIES)
 ecdh-selftest [--curve P-256|P-384|secp256k1]
 x25519-selftest
-ecies-encrypt --pub F --in F --out F [--force]
-ecies-decrypt --priv F --in F --out F [--force]
+ecies-encrypt --pub F --in F --out F
+ecies-decrypt --priv F --in F --out F 
 
 Task D (RSA signatures, L3SG container)
-sign --alg NAME --priv F --in F --out F [--force]
+sign --alg NAME --priv F --in F --out F
 verify --pub F --in F --sig F [--strict]
 rsa-sig-demo
     NAME = rsa-pkcs1-sha256|rsa-pss-sha256|ecdsa-p256-sha256|ecdsa-p384-sha384|
@@ -144,7 +144,7 @@ rsa-sig-demo
 
 Task E (ECDSA)
 ecdsa-demo --curve C | --emit-reused DIR
-ecdsa-recover --pub F --m1 F --s1 F --m2 F --s2 F --out F [--force]
+ecdsa-recover --pub F --m1 F --s1 F --m2 F --s2 F --out F 
 
 Task F (EdDSA, benchmark)
 ed25519-demo
@@ -232,17 +232,18 @@ int main(int argc, char** argv) {
         // Task C
         if (c == "ecdh-selftest") return ecies::cmdEcdhSelfTest(a.get("curve", "P-256"));
         if (c == "x25519-selftest") return x25519_edu::runSelfTest();
-        if (c == "ecies-encrypt") return ecies::cmdEncrypt(a.need("pub"), a.need("in"), a.need("out"), a.flag("force"));
-        if (c == "ecies-decrypt") return ecies::cmdDecrypt(a.need("priv"), a.need("in"), a.need("out"), a.flag("force"));
+        if (c == "ecies-encrypt") return ecies::cmdEncrypt(a.need("pub"), a.need("in"), a.need("out"));
+        if (c == "ecies-decrypt") return ecies::cmdDecrypt(a.need("priv"), a.need("in"), a.need("out"));
 
         // Task D
-        if (c == "sign") return sigfile::cmdSign(a.need("alg"), a.need("priv"), a.need("in"), a.need("out"), a.flag("force"));
+        if (c == "sign") return sigfile::cmdSign(a.need("alg"), a.need("priv"), a.need("in"), a.need("out"));
         if (c == "verify") return sigfile::cmdVerify(a.need("pub"), a.need("in"), a.need("sig"), a.flag("strict"));
         if (c == "rsa-sig-demo") return rsa_sig::cmdRsaSigDemo();
 
         // Task E
         if (c == "ecdsa-demo") return cmdEcdsaDemo(a);
-        if (c == "ecdsa-recover") return cmdEcdsaRecover(a);
+        if (c == "ecdsa-recover") 
+            return ecdsa::cmdRecover(a.need("pub"), a.need("m1"), a.need("s1"), a.need("m2"), a.need("s2"), a.need("out"));;
 
         // Task F
         if (c == "ed25519-demo") return eddsa::cmdEd25519Demo();

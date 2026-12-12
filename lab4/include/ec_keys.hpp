@@ -35,11 +35,10 @@ namespace ec_keys {
     Key importPublic(const string& curve, const Bytes& raw, int& status, string& why);
 
     // ================= Commands (return the exit code) =================
-    int cmdKeygen(const string& alg, const string& outDir, bool force);                 // B-F1
+    int cmdKeygen(const string& alg, const string& outDir);                 // B-F1
     int cmdKeyInfo(const string& pubPath);                                              // B-F2
     int cmdKeyCheck(const string& privPath, const string& pubPath);                     // B-F3
-    int cmdPubImport(const string& curve, const string& pointHex, const string& out,
-                     bool pem, bool force);                                             // B-F4
+    int cmdPubImport(const string& curve, const string& pointHex, const string& out, bool pem);                                             // B-F4
 
     int runSelfTest();                                                                  // B-T1..B-T7
 }

@@ -3,6 +3,7 @@
 #include "sigfile.hpp"
 
 #include <openssl/core_names.h>
+#include <openssl/param_build.h>
 #include <openssl/crypto.h>
 #include <openssl/ecdsa.h>
 #include <openssl/err.h>
@@ -511,28 +512,40 @@ namespace ecdsa {
             return ST_CRYPTO;
         }
 
-        // Build an EVP_PKEY from the recovered scalar on this curve's group (legacy EC_KEY bridge,
-        // matching OpenSSL 3.x's own compatibility path for constructing a key from (group, d, Q)).
+        // Build an EVP_PKEY from the recovered scalar on this curve's group using the OpenSSL 3.x
+        // provider API (EVP_PKEY_fromdata), instead of the deprecated EC_KEY_* bridge.
         Pt pub = newPt(G(c.grp));
         if (!pub || EC_POINT_mul(G(c.grp), G(pub), G(d), nullptr, nullptr, G(c.ctx)) != 1) {
             ERR_clear_error();
             return ST_INTERNAL;
         }
-        EC_KEY* eckey = EC_KEY_new();
-        if (!eckey || EC_KEY_set_group(eckey, G(c.grp)) != 1 || EC_KEY_set_private_key(eckey, G(d)) != 1 ||
-            EC_KEY_set_public_key(eckey, G(pub)) != 1) {
-            if (eckey) EC_KEY_free(eckey);
+
+        Bytes qEnc = pointToBytes(G(c.grp), G(pub), false);   // SEC1 uncompressed
+        if (qEnc.empty()) return ST_INTERNAL;
+
+        unique_ptr<OSSL_PARAM_BLD, decltype(&OSSL_PARAM_BLD_free)> bld(OSSL_PARAM_BLD_new(), OSSL_PARAM_BLD_free);
+        if (!bld ||
+            !OSSL_PARAM_BLD_push_utf8_string(G(bld), OSSL_PKEY_PARAM_GROUP_NAME, curve.c_str(), 0) ||
+            !OSSL_PARAM_BLD_push_octet_string(G(bld), OSSL_PKEY_PARAM_PUB_KEY, qEnc.data(), qEnc.size()) ||
+            !OSSL_PARAM_BLD_push_BN(G(bld), OSSL_PKEY_PARAM_PRIV_KEY, G(d))) {
             ERR_clear_error();
             return ST_INTERNAL;
         }
-        EVP_PKEY* pkey = EVP_PKEY_new();
-        if (!pkey || EVP_PKEY_assign_EC_KEY(pkey, eckey) != 1) {
-            EC_KEY_free(eckey);
-            if (pkey) EVP_PKEY_free(pkey);
+        unique_ptr<OSSL_PARAM, decltype(&OSSL_PARAM_free)> params(OSSL_PARAM_BLD_to_param(G(bld)), OSSL_PARAM_free);
+        if (!params) {
             ERR_clear_error();
             return ST_INTERNAL;
         }
-        Key outKey(pkey, EVP_PKEY_free);    // now owns eckey too
+
+        PCtx pc(EVP_PKEY_CTX_new_from_name(nullptr, "EC", nullptr), EVP_PKEY_CTX_free);
+        EVP_PKEY* raw = nullptr;
+        if (!pc || EVP_PKEY_fromdata_init(G(pc)) <= 0 ||
+            EVP_PKEY_fromdata(G(pc), &raw, EVP_PKEY_KEYPAIR, G(params)) <= 0) {
+            ERR_clear_error();
+            return ST_INTERNAL;
+        }
+        
+        Key outKey(raw, EVP_PKEY_free);
 
         if (!saveKey(outPriv, G(outKey), true, true)) return ST_IO;   // PKCS#8 PEM, 0600 (E-F5)
         cout << "Recovered private key -> " << outPriv << "\nKey ID    : " << keyIdHex(G(outKey)) << "\n";
@@ -552,11 +565,16 @@ namespace ecdsa {
         const string dir = (filesystem::temp_directory_path(ec) / "lab4_taskE_selftest").string();
         filesystem::remove_all(dir, ec);
         filesystem::create_directories(dir, ec);
-        if (ec) { cerr << "Cannot create temp directory\n"; return ST_IO; }
+        if (ec) { 
+            cerr << "Cannot create temp directory\n"; 
+            return ST_IO; 
+        }
         DirGuard guard{dir};
 
         int pass = 0, fail = 0;
-        auto check = [&](const string& name, bool ok) { printTest(name, ok); (ok ? pass : fail)++; };
+        auto check = [&](const string& name, bool ok) { 
+            printTest(name, ok); (ok ? pass : fail)++; 
+        };
 
         struct CurveAlg { const char* curve; unsigned char id; const char* name; };
         static const CurveAlg CURVES[] = {{"P-256", 0x11, "ecdsa-p256-sha256"},
@@ -576,21 +594,21 @@ namespace ecdsa {
             bool all = true;
             for (const char* priv : {"private.pem", "private.der"})
                 for (const char* pub : {"public.pem", "public.der"}) {
-                    bool so = sigfile::cmdSign(cv.name, sub + "/" + priv, msg, sigPath, true) == ST_OK;
+                    bool so = sigfile::cmdSign(cv.name, sub + "/" + priv, msg, sigPath) == ST_OK;
                     bool vo = so && sigfile::cmdVerify(sub + "/" + pub, msg, sigPath) == ST_OK;
                     all = all && so && vo;
                 }
             check(string("E-T1 ") + cv.curve + ": sign/verify, PEM/DER keys -> VALID", all);
 
             Bytes first;
-            bool have = sigfile::cmdSign(cv.name, sub + "/private.pem", msg, sigPath, true) == ST_OK &&
+            bool have = sigfile::cmdSign(cv.name, sub + "/private.pem", msg, sigPath) == ST_OK &&
                         readFile(sigPath, first);
             const size_t maxLen = string(cv.curve) == "P-384" ? 104u : 72u;
             check(string("E-T1 ") + cv.curve + ": DER signature within bound (<= " + to_string(maxLen) + " B)",
                 have && first.size() > 42 && first.size() - 42 <= maxLen);
 
             Bytes second;
-            bool have2 = sigfile::cmdSign(cv.name, sub + "/private.pem", msg, sigPath, true) == ST_OK &&
+            bool have2 = sigfile::cmdSign(cv.name, sub + "/private.pem", msg, sigPath) == ST_OK &&
                         readFile(sigPath, second);
             check(string("E-T2 ") + cv.curve + ": two signatures of the same file differ", have && have2 && first != second);
         }
