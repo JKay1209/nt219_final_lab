@@ -110,10 +110,20 @@ class EccError(Exception):
 
 
 class ecc_core:
-    ALGS = ["RSA-2048", "RSA-3072", "RSA-4096", "P-256", "P-384",
-            "secp256k1", "X25519", "Ed25519", "Ed448"]
-    SIG_ALGS = ["RSA - PKCS1 - SHA256", "RSA - PSS - SHA256", "ECDSA - p256 - SHA256",
-                "ECDSA - p384 - SHA384", "ECDSA - secp256k1 - SHA256", "Ed25519", "Ed448"]
+    ALGS = [
+            "rsa-2048", "rsa-3072", "rsa-4096",
+            "P-256", "P-384", "secp256k1",
+            "X25519", "Ed25519", "Ed448",
+        ]
+    SIG_ALGS = [
+            "rsa-pkcs1-sha256",
+            "rsa-pss-sha256",
+            "ecdsa-p256-sha256",
+            "ecdsa-p384-sha384",
+            "ecdsa-secp256k1-sha256",
+            "ed25519",
+            "ed448",
+        ]
 
     # ---------- memory ----------
     @staticmethod
@@ -195,10 +205,26 @@ class ecc_core:
 # ============================================================
 # 4. PYQT6 GUI
 # ============================================================
-CANONICAL_MAP = {
+KEYGEN_ALG_MAP = {
     "RSA-2048": "rsa-2048",
     "RSA-3072": "rsa-3072",
     "RSA-4096": "rsa-4096",
+    "P-256": "P-256",
+    "P-384": "P-384",
+    "secp256k1": "secp256k1",
+    "X25519": "X25519",
+    "ED25519": "Ed25519",
+    "ED448": "Ed448",
+}
+
+SIGN_ALG_MAP = {
+    "RSA - PKCS1 - SHA256": "rsa-pkcs1-sha256",
+    "RSA - PSS - SHA256": "rsa-pss-sha256",
+    "ECDSA - P256 - SHA256": "ecdsa-p256-sha256",
+    "ECDSA - P384 - SHA384": "ecdsa-p384-sha384",
+    "ECDSA - secp256k1 - SHA256": "ecdsa-secp256k1-sha256",
+    "Ed25519": "ed25519",
+    "Ed448": "ed448",
 }
 
 class MainWindow(QMainWindow):
@@ -243,9 +269,11 @@ class MainWindow(QMainWindow):
 
     # ---------- Canonical -----------------
     def canonical(self, name: str) -> str:
-        return CANONICAL_MAP.get(name.lower(), "")
+        return KEYGEN_ALG_MAP.get(name.strip().upper(), "")
 
-
+    def canonical_sig(self, name: str) -> str:
+        return SIGN_ALG_MAP.get(name.strip().upper(), "")
+    
     # ---------- file dialogs ----------
     def _browse_dir(self, edit):
         path = QFileDialog.getExistingDirectory(self, "Chon thu muc")
@@ -280,14 +308,16 @@ class MainWindow(QMainWindow):
     # ---------- Sign ----------
     def _do_sign(self):
         try:
+            ui_sig_alg = self.sign_alg_combo.currentText().strip().upper()
+            sig_alg = self.canonical_sig(ui_sig_alg)
             ecc_core.sign(
-                self.sign_alg_combo.currentText(),
+                sig_alg,
                 self.sign_priv_edit.text().strip(),
                 self.sign_in_edit.text().strip(),
                 self.sign_out_edit.text().strip(),
             )
             out = self.sign_out_edit.text().strip()
-            self.sign_status.setPlainText(f"Da ky thanh cong -> {out}")
+            self.sign_status.setPlainText(f"Da ky thanh cong ({ui_sig_alg}) -> {out}")
             self.statusbar.showMessage("OK ky file")
         except Exception as e:
             self.sign_status.setPlainText(f"LOI: {e}")
