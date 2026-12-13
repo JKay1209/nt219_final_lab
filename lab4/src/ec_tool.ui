@@ -1,0 +1,727 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1050</width>
+    <height>860</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>ECC Tool (Lab 4)</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <item>
+     <widget class="QTabWidget" name="tabs">
+      <property name="currentIndex">
+       <number>2</number>
+      </property>
+      <widget class="QWidget" name="tab_keygen">
+       <attribute name="title">
+        <string>Keygen</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_keygen">
+        <item>
+         <widget class="QGroupBox" name="groupBox_keygen">
+          <property name="title">
+           <string>Generate a key pair</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_keygen">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_alg">
+             <property name="text">
+              <string>Algorithm:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1" colspan="2">
+            <widget class="QComboBox" name="alg_combo">
+             <item>
+              <property name="text">
+               <string>RSA-2048</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RSA-3072</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RSA-4096</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>P-256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>P-384</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>secp256k1</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>X25519</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Ed25519</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Ed448</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_outdir">
+             <property name="text">
+              <string>Output directory:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="outdir_edit">
+             <property name="placeholderText">
+              <string>Folder for private.pem / private.der / public.pem / public.der</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="outdir_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_keygen">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Generate Key Pair</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_keygen_status">
+          <property name="text">
+           <string>Status:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="keygen_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_ecdh">
+       <attribute name="title">
+        <string>ECDH</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_ecdh">
+        <item>
+         <widget class="QGroupBox" name="groupBox_ecdh">
+          <property name="title">
+           <string>Derive a shared secret Z (P-256 / P-384 / secp256k1 / X25519)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_ecdh">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_ecdh_priv">
+             <property name="text">
+              <string>My private key:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="ecdh_priv_edit"/>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="ecdh_priv_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_ecdh_pub">
+             <property name="text">
+              <string>Peer public key:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="ecdh_pub_edit"/>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="ecdh_pub_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="label_ecdh_out">
+             <property name="text">
+              <string>Save Z to (optional):</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QLineEdit" name="ecdh_out_edit">
+             <property name="placeholderText">
+              <string>Leave empty to only display Z below</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2">
+            <widget class="QPushButton" name="ecdh_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1" colspan="2">
+            <widget class="QCheckBox" name="ecdh_hex_check">
+             <property name="text">
+              <string>Save as hex text (instead of raw binary)</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_ecdh">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Derive Shared Secret</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_ecdh_z">
+          <property name="text">
+           <string>Z (hex):</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="ecdh_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_ecies">
+       <attribute name="title">
+        <string>ECIES</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_ecies">
+        <item>
+         <widget class="QTabWidget" name="ecies_tabs">
+          <property name="currentIndex">
+           <number>0</number>
+          </property>
+          <widget class="QWidget" name="tab_ecies_enc">
+           <attribute name="title">
+            <string>ENCRYPT</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="verticalLayout_ecies_enc">
+            <item>
+             <widget class="QGroupBox" name="groupBox_ecies_enc">
+              <property name="title">
+               <string>Encrypt a file (P-256 or X25519 recipient key)</string>
+              </property>
+              <layout class="QGridLayout" name="gridLayout_ecies_enc">
+               <item row="0" column="0">
+                <widget class="QLabel" name="label_ecies_enc_pub">
+                 <property name="text">
+                  <string>Recipient public key:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="3" column="0" colspan="3">
+                <widget class="QPushButton" name="btn_ecies_encrypt">
+                 <property name="font">
+                  <font>
+                   <bold>true</bold>
+                  </font>
+                 </property>
+                 <property name="text">
+                  <string>ECIES Encrypt</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="ecies_enc_out_edit"/>
+               </item>
+               <item row="1" column="2">
+                <widget class="QPushButton" name="ecies_enc_in_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="2">
+                <widget class="QPushButton" name="ecies_enc_pub_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="label_ecies_enc_in">
+                 <property name="text">
+                  <string>Input file:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="label_ecies_enc_out">
+                 <property name="text">
+                  <string>Output package:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QLineEdit" name="ecies_enc_in_edit"/>
+               </item>
+               <item row="2" column="2">
+                <widget class="QPushButton" name="ecies_enc_out_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QLineEdit" name="ecies_enc_pub_edit"/>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QWidget" name="tab_ecies_dec">
+           <attribute name="title">
+            <string>DECRYPT</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="verticalLayout_ecies_dec">
+            <item>
+             <widget class="QGroupBox" name="groupBox_ecies_dec">
+              <property name="title">
+               <string>Decrypt a package</string>
+              </property>
+              <layout class="QGridLayout" name="gridLayout_ecies_dec">
+               <item row="0" column="0">
+                <widget class="QLabel" name="label_ecies_dec_priv">
+                 <property name="text">
+                  <string>Private key:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="0" column="1">
+                <widget class="QLineEdit" name="ecies_dec_priv_edit"/>
+               </item>
+               <item row="0" column="2">
+                <widget class="QPushButton" name="ecies_dec_priv_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="0">
+                <widget class="QLabel" name="label_ecies_dec_in">
+                 <property name="text">
+                  <string>Input package:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="1" column="1">
+                <widget class="QLineEdit" name="ecies_dec_in_edit"/>
+               </item>
+               <item row="1" column="2">
+                <widget class="QPushButton" name="ecies_dec_in_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="0">
+                <widget class="QLabel" name="label_ecies_dec_out">
+                 <property name="text">
+                  <string>Output file:</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="2" column="1">
+                <widget class="QLineEdit" name="ecies_dec_out_edit"/>
+               </item>
+               <item row="2" column="2">
+                <widget class="QPushButton" name="ecies_dec_out_browse">
+                 <property name="text">
+                  <string>Browse...</string>
+                 </property>
+                </widget>
+               </item>
+               <item row="3" column="0" colspan="3">
+                <widget class="QPushButton" name="btn_ecies_decrypt">
+                 <property name="font">
+                  <font>
+                   <bold>true</bold>
+                  </font>
+                 </property>
+                 <property name="text">
+                  <string>ECIES Decrypt</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_ecies_status">
+          <property name="text">
+           <string>Status:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="ecies_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_sign">
+       <attribute name="title">
+        <string>Sign</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_sign">
+        <item>
+         <widget class="QGroupBox" name="groupBox_sign">
+          <property name="title">
+           <string>Sign a file (L3SG container)</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_sign">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_sign_alg">
+             <property name="text">
+              <string>Algorithm:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1" colspan="2">
+            <widget class="QComboBox" name="sign_alg_combo">
+             <item>
+              <property name="text">
+               <string>RSA - PKCS1 - SHA256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>RSA - PSS - SHA256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ECDSA - P256 - SHA256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ECDSA - P384 - SHA384</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ECDSA - secp256k1 - SHA256</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Ed25519</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>Ed448</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_sign_priv">
+             <property name="text">
+              <string>Private key:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="sign_priv_edit">
+             <property name="placeholderText">
+              <string>Private key file (PEM/DER)</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="sign_priv_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="label_sign_in">
+             <property name="text">
+              <string>Input file:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QLineEdit" name="sign_in_edit">
+             <property name="placeholderText">
+              <string>File to sign</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2">
+            <widget class="QPushButton" name="sign_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0">
+            <widget class="QLabel" name="label_sign_out">
+             <property name="text">
+              <string>Output signature:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="1">
+            <widget class="QLineEdit" name="sign_out_edit">
+             <property name="placeholderText">
+              <string>Where to save the .l3sg signature</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="2">
+            <widget class="QPushButton" name="sign_out_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="4" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_sign">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Sign</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_sign_status">
+          <property name="text">
+           <string>Status:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="sign_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>10</pointsize>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tab_verify">
+       <attribute name="title">
+        <string>Verify</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="verticalLayout_verify">
+        <item>
+         <widget class="QGroupBox" name="groupBox_verify">
+          <property name="title">
+           <string>Verify a signature</string>
+          </property>
+          <layout class="QGridLayout" name="gridLayout_verify">
+           <item row="0" column="0">
+            <widget class="QLabel" name="label_verify_pub">
+             <property name="text">
+              <string>Public key:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="1">
+            <widget class="QLineEdit" name="verify_pub_edit">
+             <property name="placeholderText">
+              <string>Public key file (PEM/DER)</string>
+             </property>
+            </widget>
+           </item>
+           <item row="0" column="2">
+            <widget class="QPushButton" name="verify_pub_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="0">
+            <widget class="QLabel" name="label_verify_in">
+             <property name="text">
+              <string>Input file:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QLineEdit" name="verify_in_edit">
+             <property name="placeholderText">
+              <string>File that was signed</string>
+             </property>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <widget class="QPushButton" name="verify_in_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="0">
+            <widget class="QLabel" name="label_verify_sig">
+             <property name="text">
+              <string>Signature:</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="1">
+            <widget class="QLineEdit" name="verify_sig_edit">
+             <property name="placeholderText">
+              <string>.l3sg signature file</string>
+             </property>
+            </widget>
+           </item>
+           <item row="2" column="2">
+            <widget class="QPushButton" name="verify_sig_browse">
+             <property name="text">
+              <string>Browse...</string>
+             </property>
+            </widget>
+           </item>
+           <item row="3" column="0" colspan="3">
+            <widget class="QPushButton" name="btn_verify">
+             <property name="font">
+              <font>
+               <bold>true</bold>
+              </font>
+             </property>
+             <property name="text">
+              <string>Verify</string>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLabel" name="label_verify_status">
+          <property name="text">
+           <string>Result:</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPlainTextEdit" name="verify_status">
+          <property name="font">
+           <font>
+            <family>Consolas</family>
+            <pointsize>12</pointsize>
+            <bold>true</bold>
+           </font>
+          </property>
+          <property name="readOnly">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

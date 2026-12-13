@@ -18,11 +18,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <openssl/crypto.h>
+#include <cstring>
 
 // C API for the DLL. Return codes: 0 ok, 1 usage, 2 I/O, 3 malformed, 4 crypto failure, 5 internal.
 #if defined(NT_BUILD_DLL)
 // alg: rsa-2048|rsa-3072|rsa-4096|P-256|P-384|secp256k1|X25519|Ed25519|Ed448
 NT_API int nt_ec_keygen(const char* alg, const char* outDir);
+
+// ECDH: Z = ECDH(priv, peer pub). 
+NT_API int nt_ec_ecdh(const char* privPath, const char* pubPath, uint8_t** out, size_t* outLen);
+
+// Wipes then frees memory returned by nt_ec_ecdh.
+NT_API void nt_ec_free(uint8_t* p, size_t len);
 
 // alg: rsa-pkcs1-sha256|rsa-pss-sha256|ecdsa-p256-sha256|ecdsa-p384-sha384|
 //      ecdsa-secp256k1-sha256|ed25519|ed448   (L3SG container)

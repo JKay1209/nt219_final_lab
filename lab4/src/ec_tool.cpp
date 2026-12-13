@@ -40,6 +40,31 @@ NT_API int nt_ec_keygen(const char* alg, const char* outDir) {
     return guard([&] { return ec_keys::cmdKeygen(alg, outDir); });
 }
 
+
+NT_API int nt_ec_ecdh(const char* privPath, const char* pubPath, uint8_t** out, size_t* outLen) {
+    if (out) *out = nullptr;
+    if (outLen) *outLen = 0;
+    if (!privPath || !pubPath || !out || !outLen)
+        return ST_USAGE;
+    return guard([&]() -> int {
+        Bytes z;
+        Wipe wz{z};
+        string why;
+        int rc = ecies::deriveShared(privPath, pubPath, z, why);
+        if (rc != ST_OK) return rc;
+        uint8_t* p = static_cast<uint8_t*>(OPENSSL_malloc(z.empty() ? 1 : z.size()));
+        if (!p) return ST_INTERNAL;
+        if (!z.empty()) memcpy(p, z.data(), z.size());
+        *out = p;
+        *outLen = z.size();
+        return ST_OK;
+    });
+}
+
+NT_API void nt_ec_free(uint8_t* p, size_t len) {
+    OPENSSL_clear_free(p, len);
+}
+
 NT_API int nt_ec_sign(const char* alg, const char* privPath, const char* inPath, const char* outPath) {
     if (!alg || !privPath || !inPath || !outPath) 
         return ST_USAGE;
@@ -92,7 +117,7 @@ struct Args {
     bool flag(const string& k) const { return flags.count(k) > 0; }
 };
 
-const set<string> BOOL_FLAGS = {"check", "help"};
+const set<string> BOOL_FLAGS = {"check", "hex", "help"};
 
 Args parseArgs(int argc, char** argv) {
     Args a;
@@ -130,6 +155,7 @@ key-check --priv F --pub F
 pub-import --curve C --point HEX --out F [--outform PEM|DER]
 
 Task C (ECDH, X25519, ECIES)
+ecdh --priv F --pub F --out F [--hex]
 ecdh-selftest [--curve P-256|P-384|secp256k1]
 x25519-selftest
 ecies-encrypt --pub F --in F --out F
@@ -230,6 +256,7 @@ int main(int argc, char** argv) {
         if (c == "pub-import") return cmdPubImport(a);
 
         // Task C
+        if (c == "ecdh") return ecies::cmdDerive(a.need("priv"), a.need("pub"), a.need("out"), a.flag("hex"));
         if (c == "ecdh-selftest") return ecies::cmdEcdhSelfTest(a.get("curve", "P-256"));
         if (c == "x25519-selftest") return x25519_edu::runSelfTest();
         if (c == "ecies-encrypt") return ecies::cmdEncrypt(a.need("pub"), a.need("in"), a.need("out"));

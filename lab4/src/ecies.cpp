@@ -22,131 +22,190 @@ using namespace std;
 
 namespace ecies {
 
-    namespace {
-        const char LABEL[] = "LAB03-ECIES-HKDF-SHA256-AES256GCM-v1";
-        const unsigned char MAGIC[4] = {'L', '3', 'P', 'K'};
-        const int MODE_P256 = 0x03, MODE_X25519 = 0x04;
-        const size_t NONCE_LEN = 12, TAG_LEN = 16, CHUNK = 64 * 1024, FIXED_HDR = 30;   // 30 + elen = header size
-        const char* FAIL_MSG = "ERROR: decryption failed\n";
+    const char LABEL[] = "LAB04-ECIES-HKDF-SHA256-AES256GCM-v1";
+    const unsigned char MAGIC[4] = {'L', '3', 'P', 'K'};
+    const int MODE_P256 = 0x03, MODE_X25519 = 0x04;
+    const size_t NONCE_LEN = 12, TAG_LEN = 16, CHUNK = 64 * 1024, FIXED_HDR = 30;   // 30 + elen = header size
+    const char* FAIL_MSG = "ERROR: decryption failed\n";
 
-        int modeOf(const string& alg) { return alg == "P-256" ? MODE_P256 : alg == "X25519" ? MODE_X25519 : 0; }
-        size_t elenOf(int mode) { return mode == MODE_P256 ? 65 : 32; }
+    int modeOf(const string& alg) { return alg == "P-256" ? MODE_P256 : alg == "X25519" ? MODE_X25519 : 0; }
+    size_t elenOf(int mode) { return mode == MODE_P256 ? 65 : 32; }
 
-        // enc(.): SEC 1 uncompressed (P-256) or raw 32 bytes (X25519)
-        Bytes encPub(EVP_PKEY* k, int mode) {
-            return mode == MODE_P256 ? ec_keys::ecPublic(k, false) : ec_keys::rawPublic(k);
+    // enc(.): SEC 1 uncompressed (P-256) or raw 32 bytes (X25519)
+    Bytes encPub(EVP_PKEY* k, int mode) {
+        return mode == MODE_P256 ? ec_keys::ecPublic(k, false) : ec_keys::rawPublic(k);
+    }
+
+    // Z = ECDH(mine, peer); validate_peer = 1 (C-V1). All-zero X25519 output is refused by OpenSSL (C-V2).
+    bool deriveZ(EVP_PKEY* mine, EVP_PKEY* peer, Bytes& z) {
+        z.clear();
+        PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, mine, nullptr), EVP_PKEY_CTX_free);
+        size_t len = 0;
+        if (!c || EVP_PKEY_derive_init(G(c)) <= 0 || EVP_PKEY_derive_set_peer_ex(G(c), peer, 1) <= 0 ||
+            EVP_PKEY_derive(G(c), nullptr, &len) <= 0 || len == 0 || len > 66) {
+            ERR_clear_error();
+            return false;
         }
-
-        // Z = ECDH(mine, peer); validate_peer = 1 (C-V1). All-zero X25519 output is refused by OpenSSL (C-V2).
-        bool deriveZ(EVP_PKEY* mine, EVP_PKEY* peer, Bytes& z) {
-            z.clear();
-            PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, mine, nullptr), EVP_PKEY_CTX_free);
-            size_t len = 0;
-            if (!c || EVP_PKEY_derive_init(G(c)) <= 0 || EVP_PKEY_derive_set_peer_ex(G(c), peer, 1) <= 0 ||
-                EVP_PKEY_derive(G(c), nullptr, &len) <= 0 || len == 0 || len > 66) {
-                ERR_clear_error();
-                return false;
-            }
-            Bytes tmp(len, 0);
-            if (EVP_PKEY_derive(G(c), tmp.data(), &len) <= 0) {
-                OPENSSL_cleanse(tmp.data(), tmp.size());
-                ERR_clear_error();
-                return false;
-            }
-            tmp.resize(len);
-            z = tmp;
+        Bytes tmp(len, 0);
+        if (EVP_PKEY_derive(G(c), tmp.data(), &len) <= 0) {
             OPENSSL_cleanse(tmp.data(), tmp.size());
-            return true;
+            ERR_clear_error();
+            return false;
         }
+        tmp.resize(len);
+        z = tmp;
+        OPENSSL_cleanse(tmp.data(), tmp.size());
+        return true;
+    }
 
-        // info = LABEL || 00 || enc(E) || enc(QR)
-        Bytes makeInfo(const Bytes& encE, const Bytes& encR) {
-            Bytes info(reinterpret_cast<const unsigned char*>(LABEL),
-                    reinterpret_cast<const unsigned char*>(LABEL) + strlen(LABEL));
-            info.push_back(0x00);
-            info.insert(info.end(), encE.begin(), encE.end());
-            info.insert(info.end(), encR.begin(), encR.end());
-            return info;
-        }
+    // info = LABEL || 00 || enc(E) || enc(QR)
+    Bytes makeInfo(const Bytes& encE, const Bytes& encR) {
+        Bytes info(reinterpret_cast<const unsigned char*>(LABEL),
+                reinterpret_cast<const unsigned char*>(LABEL) + strlen(LABEL));
+        info.push_back(0x00);
+        info.insert(info.end(), encE.begin(), encE.end());
+        info.insert(info.end(), encR.begin(), encR.end());
+        return info;
+    }
 
-        // K = HKDF-SHA256(IKM = Z, salt = empty, info, 32). Empty salt = HashLen zero bytes (RFC 5869).
-        bool hkdfSha256(const Bytes& z, const Bytes& info, Bytes& key) {
-            key.clear();
-            EVP_KDF* kdf = EVP_KDF_fetch(nullptr, "HKDF", nullptr);
-            if (!kdf) { ERR_clear_error(); return false; }
-            unique_ptr<EVP_KDF_CTX, decltype(&EVP_KDF_CTX_free)> kc(EVP_KDF_CTX_new(kdf), EVP_KDF_CTX_free);
-            EVP_KDF_free(kdf);
-            if (!kc) { ERR_clear_error(); return false; }
-            char dig[] = "SHA256";
-            OSSL_PARAM prm[] = {
-                OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, dig, 0),
-                OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, const_cast<unsigned char*>(z.data()), z.size()),
-                OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, const_cast<unsigned char*>(info.data()), info.size()),
-                OSSL_PARAM_construct_end()};
-            Bytes k(32, 0);
-            if (EVP_KDF_derive(G(kc), k.data(), k.size(), prm) <= 0) {
-                OPENSSL_cleanse(k.data(), k.size());
-                ERR_clear_error();
-                return false;
-            }
-            key = k;
+    // K = HKDF-SHA256(IKM = Z, salt = empty, info, 32). Empty salt = HashLen zero bytes (RFC 5869).
+    bool hkdfSha256(const Bytes& z, const Bytes& info, Bytes& key) {
+        key.clear();
+        EVP_KDF* kdf = EVP_KDF_fetch(nullptr, "HKDF", nullptr);
+        if (!kdf) { ERR_clear_error(); return false; }
+        unique_ptr<EVP_KDF_CTX, decltype(&EVP_KDF_CTX_free)> kc(EVP_KDF_CTX_new(kdf), EVP_KDF_CTX_free);
+        EVP_KDF_free(kdf);
+        if (!kc) { ERR_clear_error(); return false; }
+        char dig[] = "SHA256";
+        OSSL_PARAM prm[] = {
+            OSSL_PARAM_construct_utf8_string(OSSL_KDF_PARAM_DIGEST, dig, 0),
+            OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_KEY, const_cast<unsigned char*>(z.data()), z.size()),
+            OSSL_PARAM_construct_octet_string(OSSL_KDF_PARAM_INFO, const_cast<unsigned char*>(info.data()), info.size()),
+            OSSL_PARAM_construct_end()};
+        Bytes k(32, 0);
+        if (EVP_KDF_derive(G(kc), k.data(), k.size(), prm) <= 0) {
             OPENSSL_cleanse(k.data(), k.size());
-            return true;
+            ERR_clear_error();
+            return false;
+        }
+        key = k;
+        OPENSSL_cleanse(k.data(), k.size());
+        return true;
+    }
+
+    // AES-256-GCM, 12-byte nonce, header as AAD, streamed
+    struct Gcm {
+        CCtx c{EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free};
+
+        bool init(bool enc, const Bytes& key, const Bytes& nonce, const Bytes& aad) {
+            int l = 0;
+            bool ok = c && key.size() == 32 && nonce.size() == NONCE_LEN &&
+                    EVP_CipherInit_ex(G(c), EVP_aes_256_gcm(), nullptr, nullptr, nullptr, enc ? 1 : 0) == 1 &&
+                    EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_SET_IVLEN, static_cast<int>(NONCE_LEN), nullptr) == 1 &&
+                    EVP_CipherInit_ex(G(c), nullptr, nullptr, key.data(), nonce.data(), enc ? 1 : 0) == 1 &&
+                    EVP_CipherUpdate(G(c), nullptr, &l, aad.data(), static_cast<int>(aad.size())) == 1;
+            if (!ok) ERR_clear_error();
+            return ok;
+        }
+        bool update(const unsigned char* in, size_t n, unsigned char* out) {
+            int l = 0;
+            bool ok = EVP_CipherUpdate(G(c), out, &l, in, static_cast<int>(n)) == 1 && static_cast<size_t>(l) == n;
+            if (!ok) ERR_clear_error();
+            return ok;
+        }
+        bool finishEnc(Bytes& tag) {
+            unsigned char tmp[16];
+            int l = 0;
+            tag.assign(TAG_LEN, 0);
+            bool ok = EVP_CipherFinal_ex(G(c), tmp, &l) == 1 && l == 0 &&
+                    EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_GET_TAG, static_cast<int>(TAG_LEN), tag.data()) == 1;
+            if (!ok) ERR_clear_error();
+            return ok;
+        }
+        bool finishDec(const Bytes& tag) {
+            unsigned char tmp[16];
+            int l = 0;
+            bool ok = tag.size() == TAG_LEN &&
+                    EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_SET_TAG, static_cast<int>(TAG_LEN),
+                                        const_cast<unsigned char*>(tag.data())) == 1 &&
+                    EVP_CipherFinal_ex(G(c), tmp, &l) == 1;
+            ERR_clear_error();
+            return ok;
+        }
+    };
+
+    // output is written to <out>.part and removed unless committed
+    struct PartFile {
+        string path;
+        bool keep = false;
+        ~PartFile() { if (!keep) removeFile(path); }
+    };
+
+    bool commit(const string& part, const string& out) {
+        error_code ec;
+        filesystem::rename(part, out, ec);
+        return !ec;
+    }
+
+
+    // ================= ECDH =================
+    bool ecdhCapable(const string& alg) {
+        return alg == "P-256" || alg == "P-384" || alg == "secp256k1" || alg == "X25519";
+    }
+
+    int deriveShared(const string& privPath, const string& pubPath, Bytes& z, string& why) {
+        z.clear();
+        Key sk = loadKey(privPath, true);
+        if (!sk) { 
+            why = "cannot load private key";
+             return ST_FORMAT; 
+        }
+        const string alg = keyAlg(G(sk));
+        if (!ecdhCapable(alg)) {
+            why = "private key must be P-256, P-384, secp256k1 or X25519";
+            return ST_FORMAT;
         }
 
-        // AES-256-GCM, 12-byte nonce, header as AAD, streamed
-        struct Gcm {
-            CCtx c{EVP_CIPHER_CTX_new(), EVP_CIPHER_CTX_free};
-
-            bool init(bool enc, const Bytes& key, const Bytes& nonce, const Bytes& aad) {
-                int l = 0;
-                bool ok = c && key.size() == 32 && nonce.size() == NONCE_LEN &&
-                        EVP_CipherInit_ex(G(c), EVP_aes_256_gcm(), nullptr, nullptr, nullptr, enc ? 1 : 0) == 1 &&
-                        EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_SET_IVLEN, static_cast<int>(NONCE_LEN), nullptr) == 1 &&
-                        EVP_CipherInit_ex(G(c), nullptr, nullptr, key.data(), nonce.data(), enc ? 1 : 0) == 1 &&
-                        EVP_CipherUpdate(G(c), nullptr, &l, aad.data(), static_cast<int>(aad.size())) == 1;
-                if (!ok) ERR_clear_error();
-                return ok;
-            }
-            bool update(const unsigned char* in, size_t n, unsigned char* out) {
-                int l = 0;
-                bool ok = EVP_CipherUpdate(G(c), out, &l, in, static_cast<int>(n)) == 1 && static_cast<size_t>(l) == n;
-                if (!ok) ERR_clear_error();
-                return ok;
-            }
-            bool finishEnc(Bytes& tag) {
-                unsigned char tmp[16];
-                int l = 0;
-                tag.assign(TAG_LEN, 0);
-                bool ok = EVP_CipherFinal_ex(G(c), tmp, &l) == 1 && l == 0 &&
-                        EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_GET_TAG, static_cast<int>(TAG_LEN), tag.data()) == 1;
-                if (!ok) ERR_clear_error();
-                return ok;
-            }
-            bool finishDec(const Bytes& tag) {
-                unsigned char tmp[16];
-                int l = 0;
-                bool ok = tag.size() == TAG_LEN &&
-                        EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_SET_TAG, static_cast<int>(TAG_LEN),
-                                            const_cast<unsigned char*>(tag.data())) == 1 &&
-                        EVP_CipherFinal_ex(G(c), tmp, &l) == 1;
-                ERR_clear_error();
-                return ok;
-            }
-        };
-
-        // output is written to <out>.part and removed unless committed
-        struct PartFile {
-            string path;
-            bool keep = false;
-            ~PartFile() { if (!keep) removeFile(path); }
-        };
-
-        bool commit(const string& part, const string& out) {
-            error_code ec;
-            filesystem::rename(part, out, ec);
-            return !ec;
+        Key pk = loadKey(pubPath, false);
+        if (!pk) { 
+            why = "cannot load peer public key"; 
+            return ST_FORMAT; 
         }
+
+        if (keyAlg(G(pk)) != alg) {
+            why = "peer public key is not on the same curve/algorithm as the private key";
+            return ST_FORMAT;
+        }
+
+        if (!deriveZ(G(sk), G(pk), z)) {              
+            why = "key agreement failed (invalid or low-order peer public key)";
+            return ST_CRYPTO;
+        }
+        return ST_OK;
+    }
+
+    int cmdDerive(const string& privPath, const string& pubPath, const string& outPath, bool hexOut) {
+        if (!fileExists(privPath) || !fileExists(pubPath)) {
+            cerr << "ERROR: file not found\n";
+            return ST_IO;
+        }
+        Bytes z;
+        Wipe wz{z};
+        string why;
+        int rc = deriveShared(privPath, pubPath, z, why);
+        if (rc != ST_OK) {
+            cerr << "ERROR: " << why << "\n";
+            return rc;
+        }
+        Bytes payload = hexOut ? Bytes(toHex(z).begin(), toHex(z).end()) : z;
+        if (!writeFile(outPath, payload)) {
+            cerr << "ERROR: cannot write output\n";
+            return ST_IO;
+        }
+        cout << "Shared secret Z (" << z.size() << " bytes) -> " << outPath << "\n"
+             << "WARNING: Z is the raw ECDH output, not uniformly random; derive an actual key "
+                "with HKDF (or similar) before using it, never use Z directly as a symmetric key.\n";
+        return ST_OK;
     }
 
     // ================= C-F1 =================

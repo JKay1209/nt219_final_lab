@@ -160,20 +160,33 @@ namespace sigfile {
             return ST_USAGE;
         }
 
-        if (!fileExists(privPath) || !fileExists(inPath)) { cerr << "ERROR: file not found\n"; return ST_IO; }
+        if (!fileExists(privPath) || !fileExists(inPath)) { 
+            cerr << "ERROR: file not found\n"; 
+            return ST_IO; 
+        }
 
         Key sk = loadKey(privPath, true);
         if (!sk) return ST_FORMAT;
-        if (!keyMatches(*a, G(sk))) { cerr << "ERROR: key type does not match " << a->name << "\n"; return ST_FORMAT; }
+        if (!keyMatches(*a, G(sk))) { 
+            cerr << "ERROR: key type does not match " << a->name << "\n"; 
+            return ST_FORMAT; 
+        }
 
         Bytes keyId = keyIdBytes(G(sk)), fd, tbs, sig;
         if (keyId.size() != 32) return ST_INTERNAL;
-        if (!hashFile(inPath, EVP_sha512(), fd)) { cerr << "ERROR: cannot read input\n"; return ST_IO; }
-        if (!buildTbs(a->id, keyId, fd, tbs)) return ST_INTERNAL;
+        if (!hashFile(inPath, EVP_sha512(), fd)) { 
+            cerr << "ERROR: cannot read input\n"; 
+            return ST_IO; 
+        }
+        if (!buildTbs(a->id, keyId, fd, tbs)) 
+            return ST_INTERNAL;
 
         int rc = signDispatch(*a, G(sk), tbs, sig);
-        if (rc != ST_OK) return rc;
-        if (sig.empty() || sig.size() > MAX_SIG) return ST_INTERNAL;
+        if (rc != ST_OK) 
+            return rc;
+        if (sig.empty() || sig.size() > MAX_SIG)
+            return ST_INTERNAL;
+            
         Key pk = rsa_sig::publicOf(G(sk));                    // never output a signature that does not verify
         if (!pk || verifyDispatch(*a, G(pk), tbs, sig, false) != 1) {
             cerr << "ERROR: self-check of the new signature failed\n";

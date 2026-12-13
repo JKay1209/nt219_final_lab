@@ -13,6 +13,12 @@
 using namespace std;
 
 namespace ecies {
+    // ================= ECDH =================
+    int deriveShared(const string& privPath, const string& pubPath, Bytes& z, string& why);
+
+    // CLI: writes Z to outPath (raw binary, or hex text).
+    int cmdDerive(const string& privPath, const string& pubPath, const string& outPath, bool hexOut = false);
+
     // ================= Commands =================
     int cmdEcdhSelfTest(const string& curve);                                            // C-F1 (P-256, P-384, secp256k1)
     int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath);                                                         // C-F3
