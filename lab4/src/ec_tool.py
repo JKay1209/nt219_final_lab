@@ -195,6 +195,12 @@ class ecc_core:
 # ============================================================
 # 4. PYQT6 GUI
 # ============================================================
+CANONICAL_MAP = {
+    "RSA-2048": "rsa-2048",
+    "RSA-3072": "rsa-3072",
+    "RSA-4096": "rsa-4096",
+}
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -235,6 +241,11 @@ class MainWindow(QMainWindow):
         self.ecdh_out_browse.clicked.connect(lambda: self._browse_save(self.ecdh_out_edit))
         self.btn_ecdh.clicked.connect(self._do_ecdh)
 
+    # ---------- Canonical -----------------
+    def canonical(self, name: str) -> str:
+        return CANONICAL_MAP.get(name.lower(), "")
+
+
     # ---------- file dialogs ----------
     def _browse_dir(self, edit):
         path = QFileDialog.getExistingDirectory(self, "Chon thu muc")
@@ -254,7 +265,7 @@ class MainWindow(QMainWindow):
     # ---------- Keygen ----------
     def _do_keygen(self):
         try:
-            alg = self.alg_combo.currentText()
+            alg = self.canonical(self.alg_combo.currentText())
             out_dir = self.outdir_edit.text().strip()
             ecc_core.keygen(alg, out_dir)
             self.keygen_status.setPlainText(

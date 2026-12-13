@@ -149,7 +149,7 @@ ec-invalid-curve-demo
 
 Task B (EC keys)
 keygen --alg ALG --out-dir D
-    ALG = rsa-2048|rsa-3072|rsa-4096|P-256|P-384|secp256k1|X25519|Ed25519|Ed448
+    ALG = RSA-2048|RSA-3072|RSA-4096|P-256|P-384|secp256k1|X25519|Ed25519|Ed448
 key-info --pub F
 key-check --priv F --pub F
 pub-import --curve C --point HEX --out F [--outform PEM|DER]

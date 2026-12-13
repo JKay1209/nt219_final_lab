@@ -17,7 +17,7 @@ namespace ec_keys {
 
     // ================= Helpers =================
     const vector<string>& algorithms() {
-        static const vector<string> a = {"RSA-2048", "RSA-3072", "RSA-4096", "P-256", "P-384",
+        static const vector<string> a = {"rsa-2048", "rsa-3072", "rsa-4096", "P-256", "P-384",
                                         "secp256k1", "X25519", "Ed25519", "Ed448"};
         return a;
     }
