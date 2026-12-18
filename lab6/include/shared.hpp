@@ -104,7 +104,7 @@ class Big {
         static Big random_below(const Big &n) { Big r; BN_rand_range(r.b, n.b); return r; } // [0, n)
 };
 
-// ================================================================ E(F_p): points and the group law
+// ====== E(F_p): points and the group law
 struct Point {
     Big x, y;
     bool inf = false; // true = the point at infinity O
@@ -147,7 +147,7 @@ struct Curve {  // y^2 = x^3 + a x + b over F_p, G of prime order n
     }
 };
 
-// ================================================================ R_q: polynomials for ML-DSA
+// ======= R_q: polynomials for ML-DSA
 constexpr int64_t Q = 8380417; // q = 2^23 - 2^13 + 1
 constexpr int N = 256;
 
@@ -182,7 +182,7 @@ struct Poly {
     }
 };
 
-// ================================================================ bytes, hashes, files, key files
+// ======= bytes, hashes, files, key files
 inline Bytes cat(initializer_list<Bytes> parts) {
     Bytes r; 
     for (const Bytes &p : parts) 
