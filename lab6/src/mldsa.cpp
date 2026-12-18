@@ -444,16 +444,29 @@ static Bytes m_prime(const Bytes& msg, const Bytes& ctx) {    // pure ML-DSA: 0 
     return cat({Bytes{0, (unsigned char)ctx.size()}, ctx, msg});
 }
 
+// ghi key ra file "name = HEX" (seed, pub) — cùng định dạng check-pk / load_params đọc vào
+static bool save_key(const string &path, int level, const Bytes &seed, const Bytes &pk) {
+    ofstream f(path);
+    if (!f) 
+        return false;
+    f << "type = ML-DSA-" << level << "\n";
+    f << "seed = " << tohex(seed) << "\n";
+    f << "pub = " << tohex(pk) << "\n";
+    return (bool)f;
+}
+
 #if defined(NT_BUILD_DLL)
-// ======= exported C interface (DLL) =======
-NT_API int nt_mldsa_keygen(int level, const unsigned char* seed32, unsigned char* pk, size_t* pklen) {
-    SecretKey sk;
-    Bytes p = keygen(Bytes(seed32, seed32 + 32), params(level), sk);
-    if (*pklen < p.size()) 
+
+// level: 44|65|87. Sinh seed ngẫu nhiên (CSPRNG của OpenSSL), ghi "seed"/"pub" ra key_txt_out.
+NT_API int nt_mldsa_keygen_file(int level, const char *key_txt_out) {
+    if (!key_txt_out) 
         return 0;
-    memcpy(pk, p.data(), p.size()); 
-    *pklen = p.size(); 
-    return 1;
+    Bytes seed(32);
+    if (RAND_bytes(seed.data(), 32) != 1) 
+        return 0;
+    SecretKey sk;
+    Bytes pk = keygen(seed, params(level), sk);
+    return save_key(key_txt_out, level, seed, pk) ? 1 : 0;
 }
 
 NT_API int nt_mldsa_sign(int level, const unsigned char* seed32, const unsigned char* msg, size_t len,

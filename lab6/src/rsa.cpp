@@ -171,7 +171,23 @@ static bool verify(const RsaKey &k, const Bytes &msg, const Bytes &sig, bool pss
     return rsavp1(k, s).BN2Bytes(k_len(k)) == emsa_pkcs1(msg, k_len(k)); // strict: re-encode, compare
 }
 
-static RsaKey load_key(const char *path) { // file written by `ossl_sig export`
+// ghi key ra file dạng "name = HEX" (cùng định dạng load_key() đọc vào)
+static bool save_key(const string &path, const RsaKey &k, bool includePrivate = true) {
+    ofstream f(path);
+    if (!f) 
+        return false;
+    f << "type = RSA-" << k.n.bits() << endl;
+    f << "n = " << k.n.BN2Hex() << endl;
+    f << "e = " << k.e.BN2Hex() << endl;
+    if (includePrivate) {
+        f << "d = " << k.d.BN2Hex() << endl;
+        f << "p = " << k.p.BN2Hex() << endl;
+        f << "q = " << k.q.BN2Hex() << endl;
+    }
+    return (bool)f;
+}
+
+static RsaKey load_key(const char *path) {  // file written by `ossl_sig export`
     auto m = load_params(path); 
     RsaKey k;
     k.n = Big::hex2bn(m["n"]); 
@@ -186,8 +202,15 @@ static RsaKey load_key(const char *path) { // file written by `ossl_sig export`
 
 // ------ exported C interface (DLL) ----------
 #if defined(NT_BUILD_DLL)
-NT_API int nt_rsa_keygen(const int &bits, const unsigned long &e = 65537) {
-    
+// bits: 2048 | 3072 | 4096. Ghi key (n, e, d, p, q) ra key_txt_out. Trả về 1 nếu OK.
+NT_API int nt_rsa_keygen(int bits, const char *key_txt_out) {
+    if (!key_txt_out || (bits != 2048 && bits != 3072 && bits != 4096)) 
+        return 0;
+    try {
+        RsaKey k = keygen(bits);
+        return save_key(key_txt_out, k, true) ? 1 : 0;
+    } 
+    catch (...) { return 0; }
 }
 
 NT_API int nt_rsa_sign(const char *pad, const char *key_txt, const unsigned char *msg, size_t len,
@@ -286,16 +309,33 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
+
     if ((cmd == "sign" || cmd == "verify") && argc == 6) {
         RsaKey k = load_key(argv[3]); Bytes msg = read_file(argv[4]); bool pss = !strcmp(argv[2], "pss");
         if (cmd == "sign") { write_file(argv[5], sign(k, msg, pss)); printf("RSA-%s signature written to %s\n", argv[2], argv[5]); return 0; }
         bool ok = verify(k, msg, read_file(argv[5]), pss);
         puts(ok ? "Signature OK" : "Signature INVALID"); return ok ? 0 : 1;
     }
+
+    if (cmd == "keygen" && argc == 4) {
+        int bits = atoi(argv[2]);
+        if (bits != 2048 && bits != 3072 && bits != 4096) {
+            fprintf(stderr, "bits phai la 2048, 3072 hoac 4096\n");
+            return 2;
+        }
+        RsaKey k = keygen(bits);
+        if (!save_key(argv[3], k, true)) {
+            fprintf(stderr, "khong ghi duoc %s\n", argv[3]);
+            return 2;
+        }
+        printf("RSA-%d key written to %s (n = %d bits)\n", bits, argv[3], k.n.bits());
+        return 0;
+    }
+
     if (cmd == "crt-fault") { attack_crt_fault(); return 0; }
     if (cmd == "bb06") { attack_bb06(); return 0; }
 
-    fprintf(stderr, "usage: rsa_scratch selftest | sign|verify pkcs1|pss KEY.txt msg sig | crt-fault | bb06\n");
+    fprintf(stderr, "usage: rsa_scratch selftest | keygen BITS KEY.txt | sign|verify pkcs1|pss KEY.txt msg sig | crt-fault | bb06\n");
     return 2;
 }
 #endif

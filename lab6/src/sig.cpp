@@ -20,7 +20,6 @@
 #include <iostream>
 #include <sstream>
 
-// ---------------------------------------------------------------------------------------------
 // Wei25519: Curve25519 (SafeCurves: safe) written in short Weierstrass form y^2 = x^3 + a x + b,
 // so that ECDSA can use it. OpenSSL has no name for it, so we pass explicit domain parameters.
 static const char *W25519_P = "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed";
@@ -86,6 +85,63 @@ static EVP_PKEY_CTX *wei25519_keygen_ctx() {
     return ctx;
 }
 
+static EVP_PKEY *load_key(const char *pem, bool priv) {
+    FILE *f = fopen(pem, "rb");
+    if (!f) 
+        return nullptr;
+    EVP_PKEY *k = priv ? PEM_read_PrivateKey(f, nullptr, nullptr, nullptr)
+                       : PEM_read_PUBKEY(f, nullptr, nullptr, nullptr);
+    fclose(f);
+    return k;
+}
+
+// scheme: "RSA-PKCS1:SHA384" | "RSA-PSS:SHA384" | "ECDSA:SHA256" | "ECDSA:SHA384" | "PURE"
+// PURE = the algorithm hashes internally (ML-DSA, EdDSA): no digest is passed to OpenSSL.
+static int setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign) {
+    string s(scheme), 
+           pad = s.substr(0, s.find(':'));
+
+    const char *md = (pad == "PURE") ? nullptr : s.c_str() + s.find(':') + 1;
+    EVP_PKEY_CTX *pctx = nullptr; // owned by mctx
+    int ok = sign ? EVP_DigestSignInit_ex(mctx, &pctx, md, nullptr, nullptr, key, nullptr)
+                  : EVP_DigestVerifyInit_ex(mctx, &pctx, md, nullptr, nullptr, key, nullptr);
+    if (ok <= 0) 
+        return 0;
+
+    if (pad == "RSA-PKCS1")
+        return EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PADDING) > 0;
+    if (pad == "RSA-PSS") // MGF1 with the same hash, salt = hash length
+        return EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PSS_PADDING) > 0
+            && EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, RSA_PSS_SALTLEN_DIGEST) > 0;
+    return 1; // ECDSA, PURE: nothing to set
+}
+
+// Write the numbers inside a private key as "name = hex" lines, for the from-scratch code of Version II.
+static void put_bn(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
+    BIGNUM *bn = nullptr;
+    if (EVP_PKEY_get_bn_param(k, ossl, &bn)) {
+        char *h = BN_bn2hex(bn); 
+        fprintf(f, "%s = %s\n", name, h); 
+        OPENSSL_free(h); 
+        BN_free(bn);
+    }
+}
+
+static void put_oct(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
+    size_t n = 0;
+    if (!EVP_PKEY_get_octet_string_param(k, ossl, nullptr, 0, &n) || n == 0) 
+        return;
+    unsigned char *b = (unsigned char *)OPENSSL_malloc(n);
+    if (EVP_PKEY_get_octet_string_param(k, ossl, b, n, &n)) {
+        fprintf(f, "%s = ", name);
+        for (size_t i = 0; i < n; i++) 
+            fprintf(f, "%02X", b[i]);
+        fprintf(f, "\n");
+    }
+    OPENSSL_free(b);
+}
+
+#if defined(NT_BUILD_DLL)
 // alg: RSA-3072 | RSA-4096 | EC-Wei25519 | EC-P384 | ML-DSA-44 | ML-DSA-65 | ML-DSA-87 | ED448 | X25519
 NT_API int nt_keygen(const char *alg, const char *priv_pem, const char *pub_pem) {
     EVP_PKEY *key = nullptr;
@@ -119,37 +175,6 @@ NT_API int nt_keygen(const char *alg, const char *priv_pem, const char *pub_pem)
     return ok;
 }
 
-static EVP_PKEY *load_key(const char *pem, bool priv) {
-    FILE *f = fopen(pem, "rb");
-    if (!f) 
-        return nullptr;
-    EVP_PKEY *k = priv ? PEM_read_PrivateKey(f, nullptr, nullptr, nullptr)
-                       : PEM_read_PUBKEY(f, nullptr, nullptr, nullptr);
-    fclose(f);
-    return k;
-}
-
-// scheme: "RSA-PKCS1:SHA384" | "RSA-PSS:SHA384" | "ECDSA:SHA256" | "ECDSA:SHA384" | "PURE"
-// PURE = the algorithm hashes internally (ML-DSA, EdDSA): no digest is passed to OpenSSL.
-static int setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign) {
-    string s(scheme), 
-           pad = s.substr(0, s.find(':'));
-
-    const char *md = (pad == "PURE") ? nullptr : s.c_str() + s.find(':') + 1;
-    EVP_PKEY_CTX *pctx = nullptr; // owned by mctx
-    int ok = sign ? EVP_DigestSignInit_ex(mctx, &pctx, md, nullptr, nullptr, key, nullptr)
-                  : EVP_DigestVerifyInit_ex(mctx, &pctx, md, nullptr, nullptr, key, nullptr);
-    if (ok <= 0) 
-        return 0;
-
-    if (pad == "RSA-PKCS1")
-        return EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PADDING) > 0;
-    if (pad == "RSA-PSS") // MGF1 with the same hash, salt = hash length
-        return EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PSS_PADDING) > 0
-            && EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, RSA_PSS_SALTLEN_DIGEST) > 0;
-    return 1; // ECDSA, PURE: nothing to set
-}
-
 // Returns 1 and the signature length in *siglen (sig must hold *siglen bytes on entry).
 NT_API int nt_sign(const char *scheme, const char *priv_pem, const unsigned char *msg, size_t len,
                    unsigned char *sig, size_t *siglen) {
@@ -176,31 +201,6 @@ NT_API int nt_verify(const char *scheme, const char *pub_pem, const unsigned cha
     ERR_clear_error();
 
     return r;
-}
-
-// Write the numbers inside a private key as "name = hex" lines, for the from-scratch code of Version II.
-static void put_bn(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
-    BIGNUM *bn = nullptr;
-    if (EVP_PKEY_get_bn_param(k, ossl, &bn)) {
-        char *h = BN_bn2hex(bn); 
-        fprintf(f, "%s = %s\n", name, h); 
-        OPENSSL_free(h); 
-        BN_free(bn);
-    }
-}
-
-static void put_oct(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
-    size_t n = 0;
-    if (!EVP_PKEY_get_octet_string_param(k, ossl, nullptr, 0, &n) || n == 0) 
-        return;
-    unsigned char *b = (unsigned char *)OPENSSL_malloc(n);
-    if (EVP_PKEY_get_octet_string_param(k, ossl, b, n, &n)) {
-        fprintf(f, "%s = ", name);
-        for (size_t i = 0; i < n; i++) 
-            fprintf(f, "%02X", b[i]);
-        fprintf(f, "\n");
-    }
-    OPENSSL_free(b);
 }
 
 NT_API int nt_export(const char *priv_pem, const char *out_txt) {
@@ -247,6 +247,9 @@ NT_API int nt_export(const char *priv_pem, const char *out_txt) {
 }
 
 NT_API const char *nt_openssl_version(void) { return OpenSSL_version(OPENSSL_VERSION); }
+
+#endif
+
 
 // =============================================================================================
 // Command-line front end: compiled only with -DNT_BUILD_EXE
@@ -606,4 +609,4 @@ int main(int argc, char **argv) {
     fprintf(stderr, "bad arguments\n");
     return 2;
 }
-#endif // NT_BUILD_EXE
+#endif 
