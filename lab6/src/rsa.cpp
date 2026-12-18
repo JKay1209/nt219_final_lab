@@ -185,6 +185,11 @@ static RsaKey load_key(const char *path) { // file written by `ossl_sig export`
 }
 
 // ------ exported C interface (DLL) ----------
+#if defined(NT_BUILD_DLL)
+NT_API int nt_rsa_keygen(const int &bits, const unsigned long &e = 65537) {
+    
+}
+
 NT_API int nt_rsa_sign(const char *pad, const char *key_txt, const unsigned char *msg, size_t len,
                        unsigned char *sig, size_t *siglen) {
     RsaKey k = load_key(key_txt);
@@ -199,6 +204,7 @@ NT_API int nt_rsa_verify(const char *pad, const char *key_txt, const unsigned ch
                          const unsigned char *sig, size_t siglen) {
     return verify(load_key(key_txt), Bytes(msg, msg + len), Bytes(sig, sig + siglen), !strcmp(pad, "pss"));
 }
+#endif
 
 // =============================================================================================
 #if defined(NT_BUILD_EXE)
@@ -271,7 +277,8 @@ int main(int argc, char **argv) {
         RsaKey k = keygen(3072);
         double t = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
         printf("keygen 3072 bits: %.2f s, n has %d bits\n", t, k.n.bits());
-        Bytes m = {'L', 'a', 'b', '0', '6'}, m2 = {'L', 'a', 'b', '0', '7'};
+        Bytes m = {'L', 'a', 'b', '0', '6'}, 
+              m2 = {'L', 'a', 'b', '0', '7'};
         for (bool pss : {false, true}) {
             Bytes s = sign(k, m, pss);
             printf("RSA-%-5s valid: %d tampered: %d deterministic: %d\n", pss ? "PSS" : "PKCS1",

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(hash_digest LANGUAGES CXX)
+project(lab6 LANGUAGES CXX)
 
 # =============================================================================
 # Project Configuration
@@ -17,7 +17,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # =============================================================================
 # Output directories
 #   <build>/ec_tool(.exe)   : executables (unchanged)
-#   <build>/lib/             : hash_digest_core (.dll/.so + .lib/.a import library)
+#   <build>/lib/             : lab6_core (.dll/.so + .lib/.a import library)
 # $<1:...> prevents Visual Studio from appending /Release or /Debug.
 # =============================================================================
 set(NT_LIB_DIR "$<1:${CMAKE_BINARY_DIR}/lib>")
@@ -87,110 +87,33 @@ endif()
 # =============================================================================
 # Targets: choose exe/dll by macro
 # =============================================================================
-set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/ec_tool.cpp)
-set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+include_directories(${CMAKE_SOURCE_DIR}/include)
 
-# Shared dependencies (linked by every target)
-# ---------- Thư viện lõi ----------
-add_library(hash_digest_modes STATIC
-  src/helpers.cpp
-  src/ec_keys.cpp
-  src/ec_math.cpp
-  src/ecdsa.cpp
-  src/ecies.cpp
-  src/eddsa.cpp
-  src/rsa_sig.cpp
-  src/sigfile.cpp
-  src/x25519_edu.cpp
-)
+function(nt_target src exe lib)
+    add_executable(${exe} src/${src})
+    target_compile_definitions(${exe} PRIVATE NT_BUILD_EXE)
 
-set_target_properties(hash_digest_modes PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-target_include_directories(hash_digest_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-target_link_libraries(hash_digest_modes PUBLIC
-    OpenSSL::Crypto
-    OpenSSL::SSL
-    Threads::Threads
-)
-
-# --- EXE: core + main() ---
-add_executable(hash_digest_tool ${NT_SRC})
-target_compile_definitions(hash_digest_tool PRIVATE NT_BUILD_EXE)
-target_include_directories(hash_digest_tool PRIVATE ${NT_INC})
-target_link_libraries(hash_digest_tool PRIVATE hash_digest_modes)
-
-# --- DLL / SO: core + C API (nt_*), no main() ---
-option(BUILD_DLL "Build shared library hash_digest_core (.dll/.so)" ON)
-if(BUILD_DLL)
-    add_library(hash_digest_core SHARED ${NT_SRC})
-    target_compile_definitions(hash_digest_core PRIVATE NT_BUILD_DLL)
-    target_include_directories(hash_digest_core PUBLIC
-        $<BUILD_INTERFACE:${NT_INC}>
-        $<INSTALL_INTERFACE:include>)
-    target_link_libraries(hash_digest_core PRIVATE hash_digest_modes)
-
-    set_target_properties(hash_digest_core PROPERTIES
-    
-        # export only NT_API functions
-        CXX_VISIBILITY_PRESET hidden
-        VISIBILITY_INLINES_HIDDEN ON
-
-        # put .dll/.so/.lib/.a into <build>/lib
-        RUNTIME_OUTPUT_DIRECTORY ${NT_LIB_DIR}
-        LIBRARY_OUTPUT_DIRECTORY ${NT_LIB_DIR}
-        ARCHIVE_OUTPUT_DIRECTORY ${NT_LIB_DIR}
-    )
-endif()
-
-# =============================================================================
-# Tests (Optional)
-# =============================================================================
-option(BUILD_TESTS "Build unit tests and KAT runners" ON)
-
-if(BUILD_TESTS)
-    enable_testing()
-
-    include(FetchContent)
-    FetchContent_Declare(Catch2
-        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-        GIT_TAG v3.5.3
-    )
-    FetchContent_MakeAvailable(Catch2)
-
-    set(SKIP_TESTS_FOR_CLANG_WINDOWS FALSE)
-    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        set(SKIP_TESTS_FOR_CLANG_WINDOWS TRUE)
-        message(WARNING "Windows Clang: Skipping unit tests due to ABI incompatibility with GCC-built Crypto++/OpenSSL")
+    add_library(${lib} SHARED src/${src})
+    target_compile_definitions(${lib} PRIVATE NT_BUILD_DLL)
+    set_target_properties(${lib} PROPERTIES CXX_VISIBILITY_PRESET hidden)
+    if(WIN32)
+        set_target_properties(${lib} PROPERTIES PREFIX "") 
     endif()
 
-    # Unit test: compile core directly (NT_BUILD_DLL => no main())
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test.cpp" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
-        add_executable(test_core tests/test.cpp ${NT_SRC})
-        target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
-        target_include_directories(test_core PRIVATE ${NT_INC})
-        target_link_libraries(test_core PRIVATE hash_digest_modes Catch2::Catch2WithMain)
-        include(Catch)
-        catch_discover_tests(test_core)
+    foreach(t ${exe} ${lib})
+        target_link_libraries(${t} PRIVATE OpenSSL::Crypto)
+        set_target_properties(${t} PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+            LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endforeach()
+endfunction()
 
-        if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-            target_compile_options(test_core PRIVATE -Wno-c2y-extensions)
-        endif()
-        add_test(NAME unit_tests COMMAND test_core)
-    endif()
+nt_target(sig.cpp   ossl_sig      nt_sig)    # Task A: OpenSSL EVP (Version I)
+nt_target(rsa.cpp   rsa_scratch   nt_rsa)    # Task B, E2, E3
+nt_target(ecdsa.cpp ecdsa_scratch nt_ecdsa)  # Task C, E1
+nt_target(mldsa.cpp mldsa_scratch nt_mldsa)  # Task D, E4
 
-    # KAT
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
-        add_test(NAME nist_kat COMMAND hash_digest_tool --kat ${CMAKE_CURRENT_SOURCE_DIR}/kat/vectors.json)
-    endif()
-
-    # CLI negative tests
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake" AND NOT SKIP_TESTS_FOR_CLANG_WINDOWS)
-        add_test(NAME cli_negative
-            COMMAND ${CMAKE_COMMAND}
-                -DTOOL=$<TARGET_FILE:hash_digest_tool>
-                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_neg
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_neg.cmake
-        )
-    endif()
-endif()
+add_executable(numdemo src/numdemo.cpp)
+target_compile_definitions(numdemo PRIVATE NT_BUILD_EXE)
+target_link_libraries(numdemo PRIVATE OpenSSL::Crypto)
+set_target_properties(numdemo PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)

@@ -444,6 +444,7 @@ static Bytes m_prime(const Bytes& msg, const Bytes& ctx) {    // pure ML-DSA: 0 
     return cat({Bytes{0, (unsigned char)ctx.size()}, ctx, msg});
 }
 
+#if defined(NT_BUILD_DLL)
 // ======= exported C interface (DLL) =======
 NT_API int nt_mldsa_keygen(int level, const unsigned char* seed32, unsigned char* pk, size_t* pklen) {
     SecretKey sk;
@@ -482,6 +483,8 @@ NT_API int nt_mldsa_verify(int level, const unsigned char* pk, size_t pklen, con
     return verify_internal(Bytes(pk, pk + pklen), m_prime(Bytes(msg, msg + len), Bytes(ctx, ctx + ctxlen)),
                             Bytes(sig, sig + siglen), params(level));
 }
+#endif
+
 
 // =============================================================================================
 // Command line + interactive front end: compiled only with -DNT_BUILD_EXE
@@ -559,7 +562,7 @@ static int dispatch(const vector<string>& tok) {
 
     if (cmd == "keygen") {
         if (tok.size() != 4) { usage(); return 2; }
-        SecretKey sk; Bytes pk = keygen(unhex(tok[2]), P, sk);
+        SecretKey sk; Bytes pk = keygen(hex2bytes(tok[2]), P, sk);
         write_file(tok[3].c_str(), pk);
         printf("%zu-byte public key written to %s\n", pk.size(), tok[3].c_str());
         return 0;
@@ -567,7 +570,7 @@ static int dispatch(const vector<string>& tok) {
 
     if (cmd == "sign") {
         if (tok.size() != 5) { usage(); return 2; }
-        SecretKey sk; keygen(unhex(tok[2]), P, sk);
+        SecretKey sk; keygen(hex2bytes(tok[2]), P, sk);
         Bytes sig = sign_internal(sk, m_prime(read_file(tok[3].c_str()), {}), Bytes(32, 0), P);
         write_file(tok[4].c_str(), sig);
         printf("%zu-byte signature written to %s\n", sig.size(), tok[4].c_str());
@@ -585,7 +588,7 @@ static int dispatch(const vector<string>& tok) {
     if (cmd == "check-pk") {
         if (tok.size() != 3) { usage(); return 2; }
         auto m = load_params(tok[2].c_str()); SecretKey sk;
-        Bytes pk = keygen(unhex(m["seed"]), P, sk), ref = unhex(m["pub"]);
+        Bytes pk = keygen(hex2bytes(m["seed"]), P, sk), ref = hex2bytes(m["pub"]);
         printf("public key from the seed: %zu bytes; OpenSSL's: %zu bytes; %s\n",
                     pk.size(), ref.size(), pk == ref ? "same public key" : "DIFFERENT");
         return pk == ref ? 0 : 1;

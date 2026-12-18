@@ -29,7 +29,7 @@ static Curve p384() {
     Curve C;
     C.name = "P-384"; 
     C.h = 1;
-    C.p = Big::hex2bn("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff");
+    C.p = Big::hex2bn("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffff0000000000000000ffffffff");
     C.a = C.p - Big(3);
     C.b = Big::hex2bn("b3312fa7e23ee7e4988e056be3f82d19181d9c6efe8141120314088f5013875ac656398d8a2ed19d2a85c8edd3ec2aef");
     C.G = Point{Big::hex2bn("aa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7"),
@@ -344,8 +344,8 @@ static void do_wei25519_check() {
     Point R = C.mul(k, C.G);
     Bytes u = ((R.x + C.p - Big(486662) * Big(3).inv(C.p) % C.p) % C.p).BN2Bytes(32);
     Bytes u_le(u.rbegin(), u.rend());
-    cout << "OpenSSL X25519 public key: " << tohex2bn(pub) << "\n"
-         << "k*G on Wei25519, as u    : " << tohex2bn(u_le) << "\n"
+    cout << "OpenSSL X25519 public key: " << tohex(pub) << "\n"
+         << "k*G on Wei25519, as u    : " << tohex(u_le) << "\n"
          << "same point: " << (u_le == pub ? "True" : "False") << "\n";
 }
 

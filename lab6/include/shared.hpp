@@ -164,7 +164,7 @@ struct Poly {
         Poly r; 
         for (int i = 0; i < N; i++) 
             r.c[i] = (c[i] - o.c[i] + Q) % Q; 
-            return r; 
+        return r; 
     }
 
     Poly operator*(const Poly &o) const { // schoolbook product with X^256 = -1 (Task D uses the NTT)
