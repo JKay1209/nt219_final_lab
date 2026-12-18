@@ -236,8 +236,11 @@ inline Bytes read_file(const char *path) {
     return Bytes(istreambuf_iterator<char>(f), {});
 }
 
-inline void write_file(const char *path, const Bytes &v) {
-    ofstream(path, ios::binary).write((const char *)v.data(), (streamsize)v.size());
+inline bool write_file(const char *path, const Bytes &v) {
+    ofstream f(path, ios::binary);
+    if (f.write((const char *)v.data(), (streamsize)v.size()))
+        return true;
+    return false;
 }
 
 // "name = HEX" lines written by `ossl_sig export` (Task A4)

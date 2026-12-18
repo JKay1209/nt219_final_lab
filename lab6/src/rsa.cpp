@@ -2,6 +2,7 @@
 #include <openssl/rand.h>
 #include <chrono>
 #include <cstring>
+#include <sstream>
 
 struct RsaKey { Big n, e, d, p, q; };
 
@@ -172,19 +173,24 @@ static bool verify(const RsaKey &k, const Bytes &msg, const Bytes &sig, bool pss
 }
 
 // ghi key ra file dạng "name = HEX" (cùng định dạng load_key() đọc vào)
-static bool save_key(const string &path, const RsaKey &k, bool includePrivate = true) {
-    ofstream f(path);
-    if (!f) 
-        return false;
-    f << "type = RSA-" << k.n.bits() << endl;
-    f << "n = " << k.n.BN2Hex() << endl;
-    f << "e = " << k.e.BN2Hex() << endl;
-    if (includePrivate) {
-        f << "d = " << k.d.BN2Hex() << endl;
-        f << "p = " << k.p.BN2Hex() << endl;
-        f << "q = " << k.q.BN2Hex() << endl;
-    }
-    return (bool)f;
+static bool save_keypair(const string &dir_path, const RsaKey &k) {
+    auto build = [&](bool includePrivate) {
+        ostringstream oss;
+        oss << "type = RSA-" << k.n.bits() << "\n";
+        oss << "n = " << k.n.BN2Hex() << "\n";
+        oss << "e = " << k.e.BN2Hex() << "\n";
+        if (includePrivate) {
+            oss << "d = " << k.d.BN2Hex() << "\n";
+            oss << "p = " << k.p.BN2Hex() << "\n";
+            oss << "q = " << k.q.BN2Hex() << "\n";
+        }
+        string s = oss.str();
+        return Bytes(s.begin(), s.end());
+    };
+
+    bool ok_priv = write_file((dir_path + "/private.txt").c_str(), build(true));
+    bool ok_pub  = write_file((dir_path + "/public.txt").c_str(),  build(false));
+    return ok_priv && ok_pub;
 }
 
 static RsaKey load_key(const char *path) {  // file written by `ossl_sig export`
@@ -202,14 +208,14 @@ static RsaKey load_key(const char *path) {  // file written by `ossl_sig export`
 
 // ------ exported C interface (DLL) ----------
 #if defined(NT_BUILD_DLL)
-// bits: 2048 | 3072 | 4096. Ghi key (n, e, d, p, q) ra key_txt_out. Trả về 1 nếu OK.
-NT_API int nt_rsa_keygen(int bits, const char *key_txt_out) {
-    if (!key_txt_out || (bits != 2048 && bits != 3072 && bits != 4096)) 
+// bits: 2048 | 3072 | 4096. Ghi key (n, e, d, p, q) ra dir_path.
+NT_API int nt_rsa_keygen(const char *dir_path, int bits, unsigned long e) {
+    if (!dir_path || (bits != 2048 && bits != 3072 && bits != 4096))
         return 0;
     try {
-        RsaKey k = keygen(bits);
-        return save_key(key_txt_out, k, true) ? 1 : 0;
-    } 
+        RsaKey k = keygen(bits, e);
+        return save_keypair(string(dir_path), k) ? 1 : 0;
+    }
     catch (...) { return 0; }
 }
 
