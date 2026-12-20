@@ -453,7 +453,7 @@ namespace taskC {
         if (find(begin(ALL), end(ALL), cmd) == end(ALL)) return -1;
         try {
             vector<string> pos;
-            string name = "Nguyen Van A", id, out;
+            string name = "John Doe", id, out;
             for (int i = 2; i < argc; ++i) {
                 const string a = argv[i];
                 if ((a == "--name" || a == "--id" || a == "--out") && i + 1 < argc) {

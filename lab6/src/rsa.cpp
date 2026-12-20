@@ -1,13 +1,16 @@
 #include "shared.hpp"
+#include "rsa.hpp"
+
 #include <openssl/rand.h>
 #include <chrono>
 #include <cstring>
 #include <sstream>
 
-struct RsaKey { Big n, e, d, p, q; };
+using namespace std;
+
 
 // ------------ 1. key generation -----------
-static bool is_probable_prime(const Big &n, int rounds = 40) { // Miller-Rabin
+static bool rsadsa::is_probable_prime(const Big &n, int rounds = 40) { // Miller-Rabin
     if (n < Big(4)) 
         return n == Big(2) || n == Big(3);
     if (!n.bit(0)) 
@@ -39,7 +42,7 @@ static bool is_probable_prime(const Big &n, int rounds = 40) { // Miller-Rabin
     return true;
 }
 
-static Big gen_prime(int bits, const Big &e) {
+static Big rsadsa::gen_prime(int bits, const Big &e) {
     while (true) {
         Big c = Big::random_bits(bits);
         BN_set_bit(c.b, bits - 1); 
@@ -50,7 +53,7 @@ static Big gen_prime(int bits, const Big &e) {
     }
 }
 
-static RsaKey keygen(int bits, unsigned long e_ = 65537) {
+static rsadsa::RsaKey rsadsa::keygen(int bits, unsigned long e_ = 65537) {
     RsaKey k; 
     k.e = Big(e_);
     k.p = gen_prime(bits / 2, k.e);
@@ -67,18 +70,18 @@ static RsaKey keygen(int bits, unsigned long e_ = 65537) {
 }
 
 // --------------------- 2. the RSA primitives -------------------- 
-static Big rsasp1(const RsaKey &k, const Big &m) { // s = m^d mod n with the CRT
+static Big rsadsa::rsasp1(const RsaKey &k, const Big &m) { // s = m^d mod n with the CRT
     Big sp = m.powm(k.d % (k.p - Big(1)), k.p);
     Big sq = m.powm(k.d % (k.q - Big(1)), k.q);
     Big h = k.q.inv(k.p) * (sp + k.p - sq % k.p) % k.p; // Garner recombination
     return sq + h * k.q;
 }
 
-static Big rsavp1(const RsaKey &k, const Big &s) { return s.powm(k.e, k.n); } // m = s^e mod n
-static size_t k_len(const RsaKey &k) { return (k.n.bits() + 7) / 8; }
+static Big rsadsa::rsavp1(const RsaKey &k, const Big &s) { return s.powm(k.e, k.n); } // m = s^e mod n
+static size_t rsadsa::k_len(const RsaKey &k) { return (k.n.bits() + 7) / 8; }
 
 // ---------- 3. EMSA-PKCS1-v1_5 (RFC 8017, 9.2) ----------
-static Bytes digest_info(const char *h) { // DER header of DigestInfo
+static Bytes rsadsa::digest_info(const char *h) { // DER header of DigestInfo
     if (!strcmp(h, "SHA256")) 
         return hex2bytes("3031300d060960864801650304020105000420");
     if (!strcmp(h, "SHA512")) 
@@ -86,7 +89,7 @@ static Bytes digest_info(const char *h) { // DER header of DigestInfo
     return hex2bytes("3041300d060960864801650304020205000430"); // SHA384
 }
 
-static Bytes emsa_pkcs1(const Bytes &msg, size_t em_len, const char *h = "SHA384") {
+static Bytes rsadsa::emsa_pkcs1(const Bytes &msg, size_t em_len, const char *h = "SHA384") {
     Bytes t = cat({digest_info(h), H(h, msg)});
     Bytes em = {0x00, 0x01};
     em.insert(em.end(), em_len - t.size() - 3, 0xFF); // PS: at least 8 bytes of FF
@@ -95,7 +98,7 @@ static Bytes emsa_pkcs1(const Bytes &msg, size_t em_len, const char *h = "SHA384
 }
 
 // ------------ 4. EMSA-PSS (RFC 8017, 9.1) ----------
-static Bytes mgf1(const Bytes &seed, size_t len, const char *h = "SHA384") {
+static Bytes rsadsa::mgf1(const Bytes &seed, size_t len, const char *h = "SHA384") {
     Bytes out;
     for (uint32_t c = 0; out.size() < len; c++)
         out = cat({out, H(h, cat({seed, Bytes{(unsigned char)(c >> 24), (unsigned char)(c >> 16),
@@ -104,7 +107,7 @@ static Bytes mgf1(const Bytes &seed, size_t len, const char *h = "SHA384") {
     return out;
 }
 
-static Bytes pss_encode(const Bytes &msg, int em_bits, const char *h = "SHA384") {
+static Bytes rsadsa::pss_encode(const Bytes &msg, int em_bits, const char *h = "SHA384") {
     Bytes mh = H(h, msg); 
     size_t hl = mh.size(),
            sl = hl, 
@@ -124,7 +127,7 @@ static Bytes pss_encode(const Bytes &msg, int em_bits, const char *h = "SHA384")
     return cat({db, Hh, Bytes{0xBC}});
 }
 
-static bool pss_verify(const Bytes &msg, const Bytes &em, int em_bits, const char *h = "SHA384") {
+static bool rsadsa::pss_verify(const Bytes &msg, const Bytes &em, int em_bits, const char *h = "SHA384") {
     Bytes mh = H(h, msg); 
     size_t hl = mh.size(), 
            sl = hl, 
@@ -156,12 +159,12 @@ static bool pss_verify(const Bytes &msg, const Bytes &em, int em_bits, const cha
 }
 
 // --------- 5. the two signature schemes ----------
-static Bytes sign(const RsaKey &k, const Bytes &msg, bool pss) {
+static Bytes rsadsa::sign(const RsaKey &k, const Bytes &msg, bool pss) {
     Bytes em = pss ? pss_encode(msg, k.n.bits() - 1) : emsa_pkcs1(msg, k_len(k));
     return rsasp1(k, Big::Bytes2BN(em)).BN2Bytes(k_len(k));
 }
 
-static bool verify(const RsaKey &k, const Bytes &msg, const Bytes &sig, bool pss) {
+static bool rsadsa::verify(const RsaKey &k, const Bytes &msg, const Bytes &sig, bool pss) {
     Big s = Big::Bytes2BN(sig);
     if (sig.size() != k_len(k) || s >= k.n) 
         return false;
@@ -173,7 +176,7 @@ static bool verify(const RsaKey &k, const Bytes &msg, const Bytes &sig, bool pss
 }
 
 // ghi key ra file dạng "name = HEX" (cùng định dạng load_key() đọc vào)
-static bool save_keypair(const string &dir_path, const RsaKey &k) {
+static bool rsadsa::save_keypair(const string &dir_path, const RsaKey &k) {
     auto build = [&](bool includePrivate) {
         ostringstream oss;
         oss << "type = RSA-" << k.n.bits() << "\n";
@@ -193,7 +196,7 @@ static bool save_keypair(const string &dir_path, const RsaKey &k) {
     return ok_priv && ok_pub;
 }
 
-static RsaKey load_key(const char *path) {  // file written by `ossl_sig export`
+static rsadsa::RsaKey rsadsa::load_key(const char *path) {  // file written by `ossl_sig export`
     auto m = load_params(path); 
     RsaKey k;
     k.n = Big::hex2bn(m["n"]); 

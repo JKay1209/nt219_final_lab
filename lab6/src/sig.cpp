@@ -1,4 +1,5 @@
 #include "shared.hpp"
+#include "sig.hpp"
 
 #include <openssl/evp.h>
 #include <openssl/pem.h>
@@ -20,17 +21,9 @@
 #include <iostream>
 #include <sstream>
 
-// Wei25519: Curve25519 (SafeCurves: safe) written in short Weierstrass form y^2 = x^3 + a x + b,
-// so that ECDSA can use it. OpenSSL has no name for it, so we pass explicit domain parameters.
-static const char *W25519_P = "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffed";
-static const char *W25519_A = "2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa984914a144";
-static const char *W25519_B = "7b425ed097b425ed097b425ed097b425ed097b425ed097b4260b5e9c7710c864";
-static const char *W25519_G = "04" // uncompressed point 04 || x || y
-"2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaad245a"
-"20ae19a1b8a086b4e01edd2c7748d14c923d4d7e6d7c61b229e9c5a27eced3d9";
-static const char *W25519_N = "1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed";
+using namespace std;
 
-static EVP_PKEY_CTX *wei25519_keygen_ctx() {
+static EVP_PKEY_CTX *sig::wei25519_keygen_ctx() {
     BIGNUM *p = nullptr, 
            *a = nullptr, 
            *b = nullptr, 
@@ -85,7 +78,7 @@ static EVP_PKEY_CTX *wei25519_keygen_ctx() {
     return ctx;
 }
 
-static EVP_PKEY *load_key(const char *pem, bool priv) {
+static EVP_PKEY *sig::load_key(const char *pem, bool priv) {
     FILE *f = fopen(pem, "rb");
     if (!f) 
         return nullptr;
@@ -96,8 +89,7 @@ static EVP_PKEY *load_key(const char *pem, bool priv) {
 }
 
 // scheme: "RSA-PKCS1:SHA384" | "RSA-PSS:SHA384" | "ECDSA:SHA256" | "ECDSA:SHA384" | "PURE"
-// PURE = the algorithm hashes internally (ML-DSA, EdDSA): no digest is passed to OpenSSL.
-static int setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign) {
+static int sig::setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign) {
     string s(scheme), 
            pad = s.substr(0, s.find(':'));
 
@@ -117,7 +109,7 @@ static int setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign)
 }
 
 // Write the numbers inside a private key as "name = hex" lines, for the from-scratch code of Version II.
-static void put_bn(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
+static void sig::put_bn(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
     BIGNUM *bn = nullptr;
     if (EVP_PKEY_get_bn_param(k, ossl, &bn)) {
         char *h = BN_bn2hex(bn); 
@@ -127,7 +119,7 @@ static void put_bn(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
     }
 }
 
-static void put_oct(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
+static void sig::put_oct(FILE *f, EVP_PKEY *k, const char *ossl, const char *name) {
     size_t n = 0;
     if (!EVP_PKEY_get_octet_string_param(k, ossl, nullptr, 0, &n) || n == 0) 
         return;

@@ -1,4 +1,5 @@
 #include "shared.hpp"
+#include "ecdsa.hpp"
 
 #include <openssl/ec.h>
 
@@ -11,7 +12,7 @@ using namespace std;
 // ===================================================================================
 
 // --------- X25519 -> Wei25519 & P-384 ---------
-static Curve wei25519() {
+static Curve ecdsa::wei25519() {
     Big p = (Big(1) << 255) - Big(19), A(486662), i3 = Big(3).inv(p);
     Curve C;
     C.name = "Wei25519"; 
@@ -25,7 +26,7 @@ static Curve wei25519() {
     return C;
 }
 
-static Curve p384() {
+static Curve ecdsa::p384() {
     Curve C;
     C.name = "P-384"; 
     C.h = 1;
@@ -38,18 +39,18 @@ static Curve p384() {
     return C;
 }
 
-static Curve curveByName(const string &name) {
+static Curve ecdsa::curveByName(const string &name) {
     return (name == "P-384" || name == "secp384r1") ? p384() : wei25519();
 }
 
 // --------- hash -> integer, RFC 6979 nonce ---------
-static Big bits2int(const Curve &C, const Bytes &b) {
+static Big ecdsa::bits2int(const Curve &C, const Bytes &b) {
     Big x = Big::Bytes2BN(b);
     int excess = (int)b.size() * 8 - C.n.bits();
     return excess > 0 ? x >> excess : x;
 }
 
-static Big rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *hash) {
+static Big ecdsa::rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *hash) {
     size_t qlen = (C.n.bits() + 7) / 8;
     Bytes x = d.BN2Bytes(qlen), 
         h = (bits2int(C, h1) % C.n).BN2Bytes(qlen);
@@ -77,9 +78,8 @@ static Big rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *
 }
 
 // --------- ECDSA ---------
-struct Sig { Big r, s; };
 
-static Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash,
+static ecdsa::Sig ecdsa::sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash,
                 const Big *fixed_k = nullptr) {
     Bytes h1 = H(hash, msg);
     Big e = bits2int(C, h1) % C.n;
@@ -89,7 +89,7 @@ static Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash
     return {r, s};
 }
 
-static bool verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &sg,
+static bool ecdsa::verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &sg,
                     const char *hash) {
     if (sg.r.is_zero() || sg.s.is_zero() || sg.r >= C.n || sg.s >= C.n) 
         return false;
@@ -103,7 +103,7 @@ static bool verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &
     return !R.inf && R.x % C.n == sg.r;
 }
 
-static Bytes der_encode(const Sig &sg) {
+static Bytes ecdsa::der_encode(const Sig &sg) {
     ECDSA_SIG *e = ECDSA_SIG_new();
     ECDSA_SIG_set0(e, BN_dup(sg.r.b), BN_dup(sg.s.b));
     unsigned char *p = nullptr; 
@@ -114,7 +114,7 @@ static Bytes der_encode(const Sig &sg) {
     return out;
 }
 
-static bool der_decode(const Bytes &der, Sig &sg) {
+static bool ecdsa::der_decode(const Bytes &der, Sig &sg) {
     const unsigned char *p = der.data();
     ECDSA_SIG *e = d2i_ECDSA_SIG(nullptr, &p, (long)der.size());
     if (!e) 
@@ -126,7 +126,7 @@ static bool der_decode(const Bytes &der, Sig &sg) {
 }
 
 // --------- key file I/O ---------
-static bool load_key(const string &path, Curve &C, Big &d, Point &Q, bool &hasPriv) {
+static bool ecdsa::load_key(const string &path, Curve &C, Big &d, Point &Q, bool &hasPriv) {
     auto m = load_params(path.c_str());
     if (!m.count("curve") || !m.count("Q")) 
         return false;
@@ -148,7 +148,7 @@ static bool load_key(const string &path, Curve &C, Big &d, Point &Q, bool &hasPr
     return true;
 }
 
-static bool save_key(const string &path, const Curve &C, const Big *d, const Point &Q) {
+static bool ecdsa::save_key(const string &path, const Curve &C, const Big *d, const Point &Q) {
     ofstream f(path);
     if (!f) 
         return false;

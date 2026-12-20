@@ -1,23 +1,13 @@
 #include "shared.hpp"
+#include "mldsa.hpp"
 
 #include <openssl/rand.h>
 #include <chrono>
 #include <cstring>
 
 using namespace std;
-using Vec = vector<Poly>;   // element of R_q^k or R_q^l
-using Mat = vector<Vec>;    // k x l matrix over R_q
 
-constexpr int D = 13;             // dropped bits of t
-constexpr int64_t ZETA = 1753;    // primitive 512-th root of unity mod q
-
-struct Params { 
-    int k, l, eta, tau, beta; 
-    int64_t g1, g2; 
-    int omega, lam; 
-};
-
-static Params params(int v) {
+static mldsa::Params mldsa::params(int v) {
     if (v == 44) 
         return {4, 4, 2, 39, 78, 1 << 17, (Q - 1) / 88, 80, 128};
     if (v == 87) 
@@ -25,19 +15,19 @@ static Params params(int v) {
     return {6, 5, 4, 49, 196, 1 << 19, (Q - 1) / 32, 55, 192};      // ML-DSA-65
 }
 
-static int64_t mod_pm(int64_t r, int64_t a) {   // centred representative in (-a/2, a/2]
+static int64_t mldsa::mod_pm(int64_t r, int64_t a) {   // centred representative in (-a/2, a/2]
     r %= a; 
     if (r < 0) 
         r += a;
     return r > a / 2 ? r - a : r;
 }
 
-static int64_t modq(int64_t r) { 
+static int64_t mldsa::modq(int64_t r) { 
     r %= Q; 
     return r < 0 ? r + Q : r; 
 }
 
-static int bitlen(int64_t x) { 
+static int mldsa::bitlen(int64_t x) { 
     int n = 0; 
     while (x) { 
         n++; 
@@ -47,7 +37,7 @@ static int bitlen(int64_t x) {
 }
 
 // ======= 1. NTT (FIPS 204, Alg. 41-42) ===========
-static array<int64_t, 256> make_zetas() {
+static array<int64_t, 256> mldsa::make_zetas() {
     array<int64_t, 256> z{};
     for (int k = 0; k < 256; k++) {
         int br = 0; 
@@ -61,9 +51,10 @@ static array<int64_t, 256> make_zetas() {
     }
     return z;
 }
-static const array<int64_t, 256> ZETAS = make_zetas();
 
-static Poly ntt(Poly w) {
+static const array<int64_t, 256> ZETAS = mldsa::make_zetas();
+
+static Poly mldsa::ntt(Poly w) {
     int m = 0;
     for (int len = 128; len >= 1; len /= 2)
         for (int start = 0; start < N; start += 2 * len) {
@@ -77,7 +68,7 @@ static Poly ntt(Poly w) {
     return w;
 }
 
-static Poly intt(Poly w) {
+static Poly mldsa::intt(Poly w) {
     int m = 256;
     for (int len = 1; len < N; len *= 2)
         for (int start = 0; start < N; start += 2 * len) {
@@ -93,28 +84,28 @@ static Poly intt(Poly w) {
     return w;
 }
 
-static Poly pmul(const Poly& a, const Poly& b) {
+static Poly mldsa::pmul(const Poly& a, const Poly& b) {
     Poly r;
     for (int i = 0; i < N; i++) 
         r.c[i] = a.c[i] * b.c[i] % Q; 
     return r;
 }
 
-static Vec ntt(const Vec& v) { 
+static mldsa::Vec mldsa::ntt(const Vec& v) { 
     Vec r; 
     for (auto& p : v) 
         r.push_back(ntt(p)); 
     return r; 
 }
 
-static Vec intt(const Vec& v) {
+static mldsa::Vec mldsa::intt(const Vec& v) {
      Vec r; 
      for (auto& p : v) 
         r.push_back(intt(p));
     return r; 
 }
 
-static Vec mat_vec(const Mat& A, const Vec& vh) {   // A v, everything in NTT form
+static mldsa::Vec mldsa::mat_vec(const Mat& A, const Vec& vh) {   // A v, everything in NTT form
     Vec out;
     for (auto& row : A) {
         Poly acc; 
@@ -125,7 +116,7 @@ static Vec mat_vec(const Mat& A, const Vec& vh) {   // A v, everything in NTT fo
     return out;
 }
 
-static int64_t inf_norm(const Vec& v) {
+static int64_t mldsa::inf_norm(const Vec& v) {
     int64_t m = 0;
     for (auto& p : v) 
         for (const auto &c : p.c) 
@@ -134,7 +125,7 @@ static int64_t inf_norm(const Vec& v) {
 }
 
 // ======= 2. sampling from seeds =======
-static Poly rej_ntt_poly(const Bytes& seed) {    // uniform in NTT form (Alg. 30)
+static Poly mldsa::rej_ntt_poly(const Bytes& seed) {    // uniform in NTT form (Alg. 30)
     Bytes buf = XOF("SHAKE128", seed, 840); 
     Poly a; 
     int j = 0; 
@@ -149,7 +140,7 @@ static Poly rej_ntt_poly(const Bytes& seed) {    // uniform in NTT form (Alg. 30
     return a;
 }
 
-static Poly rej_bounded_poly(const Bytes& seed, int eta) {   // coefficients in [-eta, eta] (Alg. 31)
+static Poly mldsa::rej_bounded_poly(const Bytes& seed, int eta) {   // coefficients in [-eta, eta] (Alg. 31)
     Bytes buf = XOF("SHAKE256", seed, 272); 
     Poly a; 
     int j = 0; 
@@ -170,7 +161,7 @@ static Poly rej_bounded_poly(const Bytes& seed, int eta) {   // coefficients in 
     return a;
 }
 
-static Mat expand_a(const Bytes& rho, const Params& P) {    // Alg. 32
+static mldsa::Mat mldsa::expand_a(const Bytes& rho, const Params& P) {    // Alg. 32
     Mat A(P.k, Vec(P.l));
     for (int r = 0; r < P.k; r++)
         for (int s = 0; s < P.l; s++)
@@ -178,13 +169,13 @@ static Mat expand_a(const Bytes& rho, const Params& P) {    // Alg. 32
     return A;
 }
 
-static Bytes le16(int x) { 
+static Bytes mldsa::le16(int x) { 
     return Bytes{(unsigned char)(x & 255), (unsigned char)(x >> 8)};
 }
 
-static int64_t unpack_bits(const Bytes& d, int w, int i);   // forward declaration, defined below
+static int64_t mldsa::unpack_bits(const Bytes& d, int w, int i);   // forward declaration, defined below
 
-static Vec expand_mask(const Bytes& rho2, int kappa, const Params& P) {  // y, coeffs in (-g1, g1] (Alg. 34)
+static mldsa::Vec mldsa::expand_mask(const Bytes& rho2, int kappa, const Params& P) {  // y, coeffs in (-g1, g1] (Alg. 34)
     int w = 1 + bitlen(P.g1 - 1); Vec y(P.l);
     for (int r = 0; r < P.l; r++) {
         Bytes v = XOF("SHAKE256", cat({rho2, le16(kappa + r)}), 32 * w);
@@ -194,7 +185,7 @@ static Vec expand_mask(const Bytes& rho2, int kappa, const Params& P) {  // y, c
     return y;
 }
 
-static Poly sample_in_ball(const Bytes& seed, int tau) {    // c: tau coefficients +-1 (Alg. 29)
+static Poly mldsa::sample_in_ball(const Bytes& seed, int tau) {    // c: tau coefficients +-1 (Alg. 29)
     Bytes buf = XOF("SHAKE256", seed, 8 + 8 * 256); 
     Poly c; 
     size_t pos = 8;
@@ -215,12 +206,12 @@ static Poly sample_in_ball(const Bytes& seed, int tau) {    // c: tau coefficien
 }
 
 // ======= 3. rounding (Alg. 35-40) =======
-static void power2round(int64_t r, int64_t& r1, int64_t& r0) {
+static void mldsa::power2round(int64_t r, int64_t& r1, int64_t& r0) {
     r0 = mod_pm(r, 1 << D); 
     r1 = (modq(r) - r0) >> D;
 }
 
-static void decompose(int64_t r, int64_t g2, int64_t& r1, int64_t& r0) {
+static void mldsa::decompose(int64_t r, int64_t g2, int64_t& r1, int64_t& r0) {
     r = modq(r); 
     r0 = mod_pm(r, 2 * g2);
     if (r - r0 == Q - 1) { 
@@ -231,23 +222,23 @@ static void decompose(int64_t r, int64_t g2, int64_t& r1, int64_t& r0) {
         r1 = (r - r0) / (2 * g2);
 }
 
-static int64_t high_bits(int64_t r, int64_t g2) { 
+static int64_t mldsa::high_bits(int64_t r, int64_t g2) { 
     int64_t r1, r0; 
     decompose(r, g2, r1, r0); 
     return r1; 
 }
 
-static int64_t low_bits(int64_t r, int64_t g2) { 
+static int64_t mldsa::low_bits(int64_t r, int64_t g2) { 
     int64_t r1, r0; 
     decompose(r, g2, r1, r0); 
     return r0; 
 }
 
-static int make_hint(int64_t z, int64_t r, int64_t g2) { 
+static int mldsa::make_hint(int64_t z, int64_t r, int64_t g2) { 
     return high_bits(r, g2) != high_bits(r + z, g2); 
 }
 
-static int64_t use_hint(int h, int64_t r, int64_t g2) {
+static int64_t mldsa::use_hint(int h, int64_t r, int64_t g2) {
     int64_t m = (Q - 1) / (2 * g2), r1, r0; 
     decompose(r, g2, r1, r0);
     if (h) 
@@ -256,41 +247,40 @@ static int64_t use_hint(int h, int64_t r, int64_t g2) {
 }
 
 // ======= 4. bit-packing (Alg. 16-21) =======
-static int64_t unpack_bits(const Bytes& d, int w, int i) {   // i-th w-bit field, little-endian
+static int64_t mldsa::unpack_bits(const Bytes& d, int w, int i) {   // i-th w-bit field, little-endian
     int64_t v = 0;
     for (int k = 0; k < w; k++) { int bit = i * w + k; v |= (int64_t)(d[bit / 8] >> (bit % 8) & 1) << k; }
     return v;
 }
 
-static Bytes pack_fields(const array<int64_t, N>& f, int w) {
+static Bytes mldsa::pack_fields(const array<int64_t, N>& f, int w) {
     Bytes out(N * w / 8, 0);
     for (int i = 0; i < N; i++)
         for (int k = 0; k < w; k++) { int bit = i * w + k; out[bit / 8] |= (f[i] >> k & 1) << (bit % 8); }
     return out;
 }
 
-static Bytes simple_pack(const Poly& p, int64_t b) { return pack_fields(p.c, bitlen(b)); } // c in [0, b]
+static Bytes mldsa::simple_pack(const Poly& p, int64_t b) { return pack_fields(p.c, bitlen(b)); } // c in [0, b]
 
-static Bytes bit_pack(const Poly& p, int64_t a, int64_t b) {   // store b - c
+static Bytes mldsa::bit_pack(const Poly& p, int64_t a, int64_t b) {   // store b - c
     array<int64_t, N> f; for (int i = 0; i < N; i++) f[i] = b - mod_pm(p.c[i], Q);
     return pack_fields(f, bitlen(a + b));
 }
 
-static Poly bit_unpack(const Bytes& d, int64_t a, int64_t b) {
+static Poly mldsa::bit_unpack(const Bytes& d, int64_t a, int64_t b) {
     Poly p; int w = bitlen(a + b);
     for (int i = 0; i < N; i++) p.c[i] = modq(b - unpack_bits(d, w, i));
     return p;
 }
 
-static Bytes w1_encode(const Vec& w1, const Params& P) {
+static Bytes mldsa::w1_encode(const Vec& w1, const Params& P) {
     Bytes out; for (auto& p : w1) out = cat({out, simple_pack(p, (Q - 1) / (2 * P.g2) - 1)});
     return out;
 }
 
 // ======= 5. KeyGen, Sign, Verify (Alg. 6-8) =======
-struct SecretKey { Bytes rho, K, tr; Vec s1, s2, t0; Mat A; };
 
-static Bytes keygen(const Bytes& xi, const Params& P, SecretKey& sk) {
+static Bytes mldsa::keygen(const Bytes& xi, const Params& P, SecretKey& sk) {
     Bytes seed = XOF("SHAKE256", cat({xi, Bytes{(unsigned char)P.k, (unsigned char)P.l}}), 128);
     Bytes rho(seed.begin(), seed.begin() + 32),
           rho1(seed.begin() + 32, seed.begin() + 96),
@@ -324,7 +314,7 @@ static Bytes keygen(const Bytes& xi, const Params& P, SecretKey& sk) {
     return pk;
 }
 
-static Bytes sign_internal(const SecretKey& sk, const Bytes& mp, const Bytes& rnd, const Params& P,
+static Bytes mldsa::sign_internal(const SecretKey& sk, const Bytes& mp, const Bytes& rnd, const Params& P,
                             int* tries = nullptr) {
     Vec s1h = ntt(sk.s1), 
         s2h = ntt(sk.s2), 
@@ -385,7 +375,7 @@ static Bytes sign_internal(const SecretKey& sk, const Bytes& mp, const Bytes& rn
     }
 }
 
-static bool verify_internal(const Bytes& pk, const Bytes& mp, const Bytes& sig, const Params& P) {
+static bool mldsa::verify_internal(const Bytes& pk, const Bytes& mp, const Bytes& sig, const Params& P) {
     int zw = 32 * (1 + bitlen(P.g1 - 1)), 
         lc = P.lam / 4;
 
@@ -441,12 +431,12 @@ static bool verify_internal(const Bytes& pk, const Bytes& mp, const Bytes& sig, 
     return ct == XOF("SHAKE256", cat({mu, w1_encode(w1, P)}), lc);
 }
 
-static Bytes m_prime(const Bytes& msg, const Bytes& ctx) {    // pure ML-DSA: 0 || |ctx| || ctx || M
+static Bytes mldsa::m_prime(const Bytes& msg, const Bytes& ctx) {    // pure ML-DSA: 0 || |ctx| || ctx || M
     return cat({Bytes{0, (unsigned char)ctx.size()}, ctx, msg});
 }
 
 // ghi key ra file "name = HEX" (seed, pub) — cùng định dạng check-pk / load_params đọc vào
-static bool save_key(const string &path, int level, const Bytes &seed, const Bytes &pk) {
+static bool mldsa::save_key(const string &path, int level, const Bytes &seed, const Bytes &pk) {
     ofstream f(path);
     if (!f) 
         return false;
