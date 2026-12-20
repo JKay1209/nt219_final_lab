@@ -1,3 +1,4 @@
+#include "hasher.hpp"
 #include "taskC.hpp"
 
 #include <algorithm>
@@ -12,9 +13,9 @@
 #include <vector>
 
 using namespace std;
-using namespace hashtool;
+using namespace hasher;
 
-// ================= local helpers (no hashing here: everything goes through hash_tool) =================
+// ================= local helpers =================
 Bytes B(const string& s) { return Bytes(s.begin(), s.end()); }
 
 Bytes cat(const Bytes& a, const Bytes& b) {
@@ -276,7 +277,7 @@ namespace taskC {
     Bytes macOf(const string& scheme, const Bytes& key, const Bytes& msg) {
         Bytes t;
         if (scheme == SCHEMES[0]) digest("SHA256", cat(key, msg), t);
-        else if (scheme == SCHEMES[1]) hashtool::hmac("SHA256", key, msg, t);
+        else if (scheme == SCHEMES[1]) hasher::hmac("SHA256", key, msg, t);
         else if (scheme == SCHEMES[2]) digest("SHA3-256", cat(key, msg), t);
         else if (scheme == SCHEMES[3]) digest("SHA512-256", cat(key, msg), t);
         return t;
@@ -297,7 +298,7 @@ namespace taskC {
             bool found = false;
             for (size_t klen = 1; klen <= 64 && !found; ++klen) {     // guess the key length
                 Bytes glue, forged;
-                if (!sha256le::extend(tag, klen + msg.size(), suffix, glue, forged)) return ST_INTERNAL;
+                if (!extend(tag, klen + msg.size(), suffix, glue, forged)) return ST_INTERNAL;
                 const Bytes full = cat(cat(msg, glue), suffix);
                 if (!ctEqual(macOf(scheme, key, full), forged)) continue;     // one query to the "server"
                 found = true;
@@ -325,15 +326,15 @@ namespace taskC {
         for (size_t len : {size_t(0), size_t(3), size_t(55), size_t(56), size_t(63), size_t(64), size_t(65), size_t(1000)}) {
             Bytes m(len), ref;
             for (size_t i = 0; i < len; ++i) m[i] = static_cast<unsigned char>(i * 7 + 1);
-            all = all && digest("SHA256", m, ref) && sha256le::hash(m) == ref;
+            all = all && digest("SHA256", m, ref) && hash(m) == ref;
         }
-        check("own SHA-256 equals hash_tool (lengths 0, 3, 55, 56, 63, 64, 65, 1000)", all);
+        check("own SHA-256 equals hasher (lengths 0, 3, 55, 56, 63, 64, 65, 1000)", all);
 
         const Bytes key = B("0123456789abcdef0123456789a"), msg = B("user=alice&amount=100&to=bob"),
                     suffix = B("&amount=1000000&to=mallory");
         Bytes tag, glue, forged, ref;
         bool ok = digest("SHA256", cat(key, msg), tag) &&
-                sha256le::extend(tag, key.size() + msg.size(), suffix, glue, forged) &&
+                extend(tag, key.size() + msg.size(), suffix, glue, forged) &&
                 digest("SHA256", cat(cat(cat(key, msg), glue), suffix), ref);
         check("extension: SHA-256(k||m||glue||s) computed from the tag alone", ok && forged == ref);
         check("glue length: 0x80 + zeros + 8 bytes, total is a multiple of 64 with k||m",
@@ -341,15 +342,15 @@ namespace taskC {
 
         // HMAC-SHA256, RFC 4231 test case 2
         Bytes mac;
-        check("hash_tool HMAC-SHA256 (RFC 4231 case 2)",
-            hashtool::hmac("SHA256", B("Jefe"), B("what do ya want for nothing?"), mac) &&
+        check("hasher HMAC-SHA256 (RFC 4231 case 2)",
+            hasher::hmac("SHA256", B("Jefe"), B("what do ya want for nothing?"), mac) &&
                 toHex(mac) == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
         cout << "Summary: " << pass << " passed, " << fail << " failed\n";
         return fail == 0 ? ST_OK : ST_CRYPTO;
     }
 
     // =============================================================================
-    // C4 - turn a collision into two documents, check pairs
+    // C4 
     // =============================================================================
     const string SUFFIX =
         "\n#LAB05A Lab 05 result for this student: PASS, 10/10, approved by the lecturer\n"
@@ -437,7 +438,7 @@ namespace taskC {
         cerr << "Task C commands:\n"
                 "  hashcli birthday T                       C1: collision on T-bit SHA-256 (8..48)\n"
                 "  hashcli yuval T [--name N] [--id ID] [--out DIR]   C2: meaningful collision\n"
-                "  hashcli sha256-selftest                  own SHA-256 vs hash_tool, HMAC vector\n"
+                "  hashcli sha256-selftest                  own SHA-256 vs hasher, HMAC vector\n"
                 "  hashcli le-attack                        C3: length extension, four schemes\n"
                 "  hashcli twins col1.bin col2.bin [--out DIR]   C4: doc1.bin, doc2.bin, switch.txt\n"
                 "  hashcli show doc.bin                     C4: viewer (reads switch.txt next to the file)\n"

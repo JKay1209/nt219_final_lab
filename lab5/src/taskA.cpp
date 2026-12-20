@@ -1,3 +1,4 @@
+#include "hasher.hpp"
 #include "taskA.hpp"
 
 #include <chrono>
@@ -9,7 +10,7 @@
 #include <sstream>
 
 using namespace std;
-using namespace hashtool;
+using namespace hasher;
 
 // pick an algorithm from the allowed list; xofLen asked only for SHAKE
 bool chooseAlg(string& alg, size_t& xofLen) {
@@ -245,7 +246,7 @@ int taskA::run(int argc, char** argv) {
         const string first = argv[1];
         if (first == "--version") { 
             cout << opensslVersion() << endl; 
-            eturn ST_OK; 
+            return ST_OK; 
         }
         if (first == "--kat") 
             return argc == 3 ? cmdKat(argv[2]) : usage();

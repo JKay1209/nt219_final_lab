@@ -1,9 +1,3 @@
-// Task D: ECDSA P-384 key + CSR cho ZeroSSL (DNS CNAME validation)
-//   Tuong ung Lab05 guide: D3 (key + CSR), D4 (du doan ban ghi CNAME cua ZeroSSL/Sectigo).
-//   D4 tai su dung thu vien bam cua Task A/B (hashtool::digest) thay vi tu viet lai MD5/SHA-256.
-//
-// CSR: CN = domain, SAN = DNS:domain, ky bang SHA-384 (dung chinh sach ECDSA P-384 cho
-// certificate huong browser cua mon hoc). Khoa rieng ghi PEM, quyen 0600 (POSIX).
 #pragma once
 
 #include <string>

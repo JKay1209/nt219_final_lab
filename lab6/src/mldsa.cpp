@@ -1,8 +1,8 @@
 #include "shared.hpp"
+
 #include <openssl/rand.h>
 #include <chrono>
 #include <cstring>
-#include <sstream>
 
 using namespace std;
 using Vec = vector<Poly>;   // element of R_q^k or R_q^l
@@ -446,35 +446,28 @@ static Bytes m_prime(const Bytes& msg, const Bytes& ctx) {    // pure ML-DSA: 0 
 }
 
 // ghi key ra file "name = HEX" (seed, pub) — cùng định dạng check-pk / load_params đọc vào
-static bool save_keypair(const string &dir_path, int level, const Bytes &seed, const Bytes &pk) {
-    ostringstream pub_oss;
-    pub_oss << "type = ML-DSA-" << level << "\n";
-    pub_oss << "pub = " << tohex(pk) << "\n";
-    string pub_s = pub_oss.str();
-
-    ostringstream priv_oss;
-    priv_oss << "type = ML-DSA-" << level << "\n";
-    priv_oss << "seed = " << tohex(seed) << "\n";
-    priv_oss << "pub = "  << tohex(pk)   << "\n";
-    string priv_s = priv_oss.str();
-
-    bool ok_priv = write_file((dir_path + "/private.txt").c_str(), Bytes(priv_s.begin(), priv_s.end()));
-    bool ok_pub  = write_file((dir_path + "/public.txt").c_str(),  Bytes(pub_s.begin(), pub_s.end()));
-    return ok_priv && ok_pub;
+static bool save_key(const string &path, int level, const Bytes &seed, const Bytes &pk) {
+    ofstream f(path);
+    if (!f) 
+        return false;
+    f << "type = ML-DSA-" << level << "\n";
+    f << "seed = " << tohex(seed) << "\n";
+    f << "pub = " << tohex(pk) << "\n";
+    return (bool)f;
 }
 
 #if defined(NT_BUILD_DLL)
 
 // level: 44|65|87. Sinh seed ngẫu nhiên (CSPRNG của OpenSSL), ghi "seed"/"pub" ra key_txt_out.
-NT_API int nt_mldsa_keygen(int level, const char *dir_path) {
-    if (!dir_path)
+NT_API int nt_mldsa_keygen_file(int level, const char *key_txt_out) {
+    if (!key_txt_out) 
         return 0;
     Bytes seed(32);
-    if (RAND_bytes(seed.data(), 32) != 1)
+    if (RAND_bytes(seed.data(), 32) != 1) 
         return 0;
     SecretKey sk;
     Bytes pk = keygen(seed, params(level), sk);
-    return save_keypair(string(dir_path), level, seed, pk) ? 1 : 0;
+    return save_key(key_txt_out, level, seed, pk) ? 1 : 0;
 }
 
 NT_API int nt_mldsa_sign(int level, const unsigned char* seed32, const unsigned char* msg, size_t len,

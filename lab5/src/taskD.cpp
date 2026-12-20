@@ -1,5 +1,5 @@
+#include "hasher.hpp"
 #include "taskD.hpp"
-#include "hash_tool.hpp"
 
 #include <openssl/core_names.h>
 #include <openssl/err.h>
@@ -14,7 +14,7 @@
 #include <memory>
 
 using namespace std;
-using namespace hashtool;
+using namespace hasher;
 
 namespace taskD {
     using Key = unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)>;
@@ -40,9 +40,7 @@ namespace taskD {
     
 
     // ================= D3: khoa + CSR =================        
-    // EC P-384: ngoai le duy nhat cho SafeCurves trong mon hoc, va chi danh cho
-    // certificate huong browser (CA cong khai chi cap chung thu RSA/ECDSA), KHONG
-    // dung cho key-exchange.
+
     bool genKeyFile(const string& keyPath) {
         Key key(EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "P-384"), EVP_PKEY_free);
         if (!key) {
@@ -80,7 +78,7 @@ namespace taskD {
             return false;
         }
 
-        X509_NAME* name = X509_REQ_get_subject_name(req.get());
+        X509_NAME* name = const_cast<X509_NAME*>(X509_REQ_get_subject_name(req.get()));
         if (!name ||
             X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_UTF8,
                                         reinterpret_cast<const unsigned char*>(domain.c_str()), -1, -1, 0) != 1) {
@@ -146,9 +144,20 @@ namespace taskD {
         cout << (sigOk ? "Certificate request self-signature verify OK\n"
                        : "Certificate request self-signature verify FAILED\n");
 
-        char cn[256] = {0};
-        X509_NAME* subj = X509_REQ_get_subject_name(req.get());
-        if (subj) X509_NAME_get_text_by_NID(subj, NID_commonName, cn, sizeof cn);
+char cn[256] = {0};
+        const X509_NAME* subj = X509_REQ_get_subject_name(req.get());
+        if (subj) {
+            const int idx = X509_NAME_get_index_by_NID(subj, NID_commonName, -1);
+            if (idx >= 0) {
+                const X509_NAME_ENTRY* entry = X509_NAME_get_entry(subj, idx);
+                const ASN1_STRING* data = entry ? X509_NAME_ENTRY_get_data(entry) : nullptr;
+                if (data) {
+                    const size_t n = min<size_t>(static_cast<size_t>(ASN1_STRING_length(data)), sizeof(cn) - 1);
+                    memcpy(cn, ASN1_STRING_get0_data(data), n);
+                    cn[n] = '\0';
+                }
+            }
+        }
         cout << "Subject CN : " << cn << "\n";
 
         const int base = EVP_PKEY_base_id(pub.get());
@@ -166,8 +175,8 @@ namespace taskD {
         if (exts) {
             const int pos = X509v3_get_ext_by_NID(exts.get(), NID_subject_alt_name, -1);
             if (pos >= 0) {
-                X509_EXTENSION* ext = X509v3_get_ext(exts.get(), pos);
-                Gens gens(static_cast<GENERAL_NAMES*>(X509V3_EXT_d2i(ext)), freeGens);
+                const X509_EXTENSION* ext = X509v3_get_ext(exts.get(), pos);
+                Gens gens(static_cast<GENERAL_NAMES*>(X509V3_EXT_d2i(const_cast<X509_EXTENSION*>(ext))), freeGens);
                 if (gens) {
                     for (int i = 0; i < sk_GENERAL_NAME_num(gens.get()); ++i) {
                         GENERAL_NAME* gn = sk_GENERAL_NAME_value(gens.get(), i);
@@ -185,7 +194,7 @@ namespace taskD {
         return sigOk;
     }
 
-    // ================= D4: du doan ban ghi CNAME =================
+    // ================= D4: CNAME =================
     bool predictCname(const string& csrDerPath, const string& domain, string& name, string& value) {
         Bytes der;
         if (!readFile(csrDerPath, der)) {
@@ -203,7 +212,7 @@ namespace taskD {
         return true;
     }
 
-    // ================== Lenh ==============
+    // ================== Command ==============
     int cmdGenKey(const string& outDir) {
         error_code ec;
         filesystem::create_directories(outDir, ec);
@@ -279,7 +288,7 @@ namespace taskD {
             (ok ? pass : fail)++;
         };
 
-        const string domain1 = "nt2205-selftest.rf.gd", domain2 = "nt2205-other.rf.gd";
+        const string domain1 = "nt219-25520960.wuaze.com", domain2 = "nt219-25520960.wuaze.com";
         const string key1 = dir + "/server-ecdsa384.key";
 
         check("D-T1 key generation succeeds", genKeyFile(key1));

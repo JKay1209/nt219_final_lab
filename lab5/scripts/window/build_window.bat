@@ -101,7 +101,7 @@ if /I "%COMPILER%"=="clang" (
 
 echo.
 echo ================================================================================
-echo Building Lab 5 HASH & DIGEST Tool
+echo Building Lab 5 HASH - DIGEST Tool
 echo Compiler: %COMPILER%
 echo Build dir: %BUILD_DIR%
 echo OpenSSL root: %OPENSSL_ROOT_DIR%

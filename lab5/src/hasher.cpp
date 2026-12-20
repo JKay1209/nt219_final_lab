@@ -1,4 +1,4 @@
-#include "hash_tool.hpp"
+#include "hasher.hpp"
 
 #include <openssl/crypto.h>
 #include <openssl/err.h>
@@ -9,7 +9,7 @@
 
 using namespace std;
 
-namespace hashtool {
+namespace hasher {
 
     // ================= algorithm =================
 

@@ -3,7 +3,7 @@
 #include <string>
 
 #include "helpers.hpp"
-#include "hash_tool.hpp"
+#include "hasher.hpp"
 
 using namespace std;
 

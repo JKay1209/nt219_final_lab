@@ -5,7 +5,7 @@
 #include <string>
 
 #include "helpers.hpp"
-#include "hash_tool.hpp"
+#include "hasher.hpp"
 
 using namespace std;
 
@@ -29,7 +29,7 @@ namespace taskC {
     // ================= Commands (return the exit code) =================
     int cmdBirthday(size_t t);                                               // C1: collision on t-bit SHA-256
     int cmdYuval(size_t t, const string& name, const string& id, const string& outDir);   // C2
-    int cmdSha256SelfTest();                                                 // own SHA-256 == hash_tool, extension check
+    int cmdSha256SelfTest();                                                 // own SHA-256 == hasher, extension check
     int cmdLeAttack();                                                       // C3: four MAC schemes
     int cmdTwins(const string& col1, const string& col2, const string& outDir);           // C4.2 make_twins
     int cmdShow(const string& doc);                                          // C4.2 show.py (switch.txt next to doc)

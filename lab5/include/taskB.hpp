@@ -1,17 +1,17 @@
 #pragma once
 
-#if defined(_WIN32)
-    #if defined(NT_BUILD_DLL)
+#if defined(NT_BUILD_DLL)
+    #if defined(_WIN32)
         #define NT_API extern "C" __declspec(dllexport)
     #else
-        #define NT_API extern "C" __declspec(dllimport)
+        #define NT_API extern "C" __attribute__((visibility("default")))
     #endif
 #else
-    #define NT_API extern "C" __attribute__((visibility("default")))
+    #define NT_API
 #endif
 
 #include <stddef.h>
-#include "hash_tool.hpp"
+#include "hasher.hpp"
 
 #define NT_MAX_XOF    (1u << 20)
 #define NT_ALG_OK     1      /* allowed algorithm */

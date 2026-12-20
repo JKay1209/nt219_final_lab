@@ -10,7 +10,7 @@
 
 using namespace std;
 
-namespace hashtool {
+namespace hasher {
     inline constexpr size_t MAX_XOF = 1u << 20;
 
     enum AlgFlag : int { ALG_OK = 1, ALG_XOF = 2, ALG_LEGACY = 4 };

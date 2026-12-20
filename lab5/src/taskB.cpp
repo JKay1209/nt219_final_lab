@@ -1,10 +1,11 @@
+#include "hasher.hpp"
 #include "taskB.hpp"
 
 #include <cstring>
 #include <memory>
 
 using namespace std;
-using namespace hashtool;
+using namespace hasher;
 
 static_assert(NT_ALG_OK == ALG_OK && NT_ALG_XOF == ALG_XOF && NT_ALG_LEGACY == ALG_LEGACY, "flags");
 static_assert(NT_MAX_XOF == MAX_XOF, "xof limit");

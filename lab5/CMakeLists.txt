@@ -87,21 +87,17 @@ endif()
 # =============================================================================
 # Targets: choose exe/dll by macro
 # =============================================================================
-set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/ec_tool.cpp)
+set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/hash_tool.cpp)
 set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # Shared dependencies (linked by every target)
 # ---------- Thư viện lõi ----------
 add_library(hash_digest_modes STATIC
   src/helpers.cpp
-  src/ec_keys.cpp
-  src/ec_math.cpp
-  src/ecdsa.cpp
-  src/ecies.cpp
-  src/eddsa.cpp
-  src/rsa_sig.cpp
-  src/sigfile.cpp
-  src/x25519_edu.cpp
+  src/taskA.cpp
+  src/taskB.cpp
+  src/taskC.cpp
+  src/taskD.cpp
 )
 
 set_target_properties(hash_digest_modes PROPERTIES POSITION_INDEPENDENT_CODE ON)
