@@ -9,7 +9,7 @@ Mục tiêu cốt lõi của bài thực hành bao gồm:
 
     ECB, CBC, OFB, CFB, CTR, XTS, CCM và GCM.
 
-*   **Giao diện CLI và GUI** chuẩn hóa `aestool` hỗ trợ xử lý đa dạng định dạng dữ liệu (Raw Binary, Hexadecimal, Base64, UTF-8 Text) và tích hợp cơ chế đệm metadata sidecar JSON.
+*   **Giao diện CLI và GUI** chuẩn hóa `aes_tool` hỗ trợ xử lý đa dạng định dạng dữ liệu (Raw Binary, Hexadecimal, Base64, UTF-8 Text) và tích hợp cơ chế đệm metadata sidecar JSON.
 *   **Cơ chế chống lạm dụng mật mã (Cryptographic Misuse Prevention)**: Cảnh báo và hạn chế dung lượng khối với mode ECB, tự động tạo IV/Nonce an toàn bằng `AutoSeededRandomPool`, kiểm soát độ dài IV ngặt nghèo và phát hiện tái sử dụng Nonce (Nonce Reuse Detection) đối với các mode CTR, CCM, GCM.
 *   **Xác thực AEAD**: Tích hợp dữ liệu xác thực kèm theo (AAD) và thực thi cơ chế từ chối giải mã an toàn (Fail-Closed) khi nhãn xác thực (Authentication Tag) bị sai lệch hoặc giả mạo.
 *   **Quy trình kiểm thử chuẩn hóa**: Kiểm chứng tính đúng đắn với các tập vectơ thử nghiệm NIST Known Answer Tests (KATs) qua tham số `--kat` và thiết lập hệ thống kiểm thử âm tính (Negative Testing).
@@ -17,7 +17,7 @@ Mục tiêu cốt lõi của bài thực hành bao gồm:
 
 ---
 
-## 2. Kiến Trúc aestool & Giao Diện CLI - GUI
+## 2. Kiến Trúc aes_tool & Giao Diện CLI - GUI
 
 ### 2.1. Cấu Trúc Lệnh CLI và Tham Số Đầu Vào
 
@@ -39,7 +39,7 @@ Mục tiêu cốt lõi của bài thực hành bao gồm:
 
 ### 2.2. Luồng Xử Lý Dữ Liệu và Metadata Sidecar Header
 
-Nhằm đảm bảo dữ liệu giải mã có đủ thông tin phục hồi mà không làm mất tính toàn vẹn của Ciphertext, `aestool` hỗ trợ cấu trúc file Sidecar JSON đi kèm (hoặc Binary Header đệm ở đầu file Ciphertext).
+Nhằm đảm bảo dữ liệu giải mã có đủ thông tin phục hồi mà không làm mất tính toàn vẹn của Ciphertext, `aes_tool` hỗ trợ cấu trúc file Sidecar JSON đi kèm (hoặc Binary Header đệm ở đầu file Ciphertext).
 
 ```json
 {
@@ -66,7 +66,7 @@ Chuẩn mã hóa AES vận hành trên các khối dữ liệu 128-bit (16 bytes
 ### 3.1. Chi Tiết Kỹ Thuật Các Mode Mã Hóa
 
 1.  **ECB (Electronic Codebook)**:
-    *   **Cơ chế**: Mã hóa từng khối 128-bit độc lập bằng phương trình $C_i = E_K(P_i)$.
+    *   **Cơ chế**: Mã hóa từng khối 128-bit độc lập bằng phương trình: $$C_i = E_K(P_i)$$
     *   **Đánh giá**:
         - Không sử dụng IV. 
         - Làm rò rỉ cấu trúc và mẫu hình của dữ liệu.
@@ -74,31 +74,31 @@ Chuẩn mã hóa AES vận hành trên các khối dữ liệu 128-bit (16 bytes
         - Decrypt: 
 
 2.  **CBC (Cipher Block Chaining)**:
-    *   **Cơ chế**: Khối bản rõ $P_i$ được XOR với khối bản mã trước đó $C_{i-1}$ trước khi đưa vào hàm mã hóa: $C_i = E_K(P_i \oplus C_{i-1})$ với $C_0 = IV$.
+    *   **Cơ chế**: Khối bản rõ $P_i$ được XOR với khối bản mã trước đó $C_{i-1}$ trước khi đưa vào hàm mã hóa: $$C_0 = IV$$ $$C_i = E_K(P_i \oplus C_{i-1})$$
     *   **Đánh giá**:
         - Yêu cầu IV 128-bit ngẫu nhiên. 
         - Encrypt: tuần tự - Sequence
         - Decrypt: Song song - Parallel
 3.  **CFB (Cipher Feedback)**:
-    *   **Cơ chế**: Biến mã khối thành mã dòng bằng cách mã hóa khối bản mã trước đó: $C_i = P_i \oplus E_K(C_{i-1})$ với $C_0 = IV$.
+    *   **Cơ chế**: Biến mã khối thành mã dòng bằng cách mã hóa khối bản mã trước đó: $$C_0 = IV$$ $$C_i = P_i \oplus E_K(C_{i-1})$$
     *   **Đánh giá**:  
         - Cho phép xử lý dữ liệu không cần padding.
         - Encrypt: 
         - Decrypt: 
 4.  **OFB (Output Feedback)**:
-    *   **Cơ chế**: Sinh chuỗi keystream độc lập với bản rõ bằng cách lặp lại mã hóa IV: $O_i = E_K(O_{i-1})$, $C_i = P_i \oplus O_i$.
+    *   **Cơ chế**: Sinh chuỗi keystream độc lập với bản rõ bằng cách lặp lại mã hóa IV: $$O_i = E_K(O_{i-1})$$ $$C_i = P_i \oplus O_i$$
     *   **Đánh giá**: 
         - Lỗi biến đổi bit trên Ciphertext chỉ ảnh hưởng đúng vị trí bit tương ứng trên Plaintext mà không làm hỏng các khối tiếp theo.
         - Encrypt: 
         - Decrypt: 
 5.  **CTR (Counter Mode)**:
-    *   **Cơ chế**: Mã hóa giá trị bộ đếm tăng dần được kết hợp từ Nonce và Counter: $S_i = E_K(\text{Nonce} \parallel \text{Counter}_i)$, $C_i = P_i \oplus S_i$.
+    *   **Cơ chế**: Mã hóa giá trị bộ đếm tăng dần được kết hợp từ Nonce và Counter: $$S_i = E_K(\text{Nonce} \parallel \text{Counter}_i)$$ $$C_i = P_i \oplus S_i$$
     *   **Đánh giá**:        
         - Encrypt: Song song - Parallel
         - Decrypt: Song song - Parallel
         - Do not reuse (Key, Nonce).
 6.  **XTS (XEX-based Tweaked-codebook with Ciphertext Stealing)**:
-    *   **Cơ chế**: Chế độ mã hóa dành riêng cho thiết bị lưu trữ khối (Disk Encryption), sử dụng 2 khóa độc lập $K_1, K_2$ và giá trị Tweak $T$ đại diện cho vị trí Sector: $C = E_{K_1}(P \oplus X) \oplus X$ với $X = E_{K_2}(T) \otimes \alpha^j$.
+    *   **Cơ chế**: Chế độ mã hóa dành riêng cho thiết bị lưu trữ khối (Disk Encryption), sử dụng 2 khóa độc lập $K_1, K_2$ và giá trị Tweak $T$ đại diện cho vị trí Sector: $$X = E_{K_2}(T) \otimes \alpha^j$$ $$C = E_{K_1}(P \oplus X) \oplus X$$ 
     *   **Đánh giá**: 
         - Không cung cấp tính toàn vẹn dữ liệu, nhưng ngăn chặn việc xáo trộn khối giữa các sector khác nhau.
         - Encrypt: 
@@ -118,20 +118,23 @@ Chuẩn mã hóa AES vận hành trên các khối dữ liệu 128-bit (16 bytes
         
 ### 3.2. Quy Tắc Chống Lạm Dụng Mật Mã (Cryptographic Misuse Prevention)
 
-Để ngăn ngừa các lỗ hổng triển khai phổ biến trong thực tế, `aestool` tích hợp các quy tắc kiểm soát ngặt nghèo:
+Để ngăn ngừa các lỗ hổng triển khai phổ biến trong thực tế, `aes_tool` tích hợp các quy tắc kiểm soát ngặt nghèo:
 
 *   **Hạn chế ECB Mode**:
     Khi người dùng chọn `--mode ecb`, ứng dụng tự động in cảnh báo an toàn: `WARNING: ECB mode is cryptographically insecure and leaks structural patterns.` Đồng thời, hệ thống từ chối mã hóa các file có kích thước vượt quá 16 KiB (16,384 bytes). Người dùng chỉ có thể bỏ qua giới hạn này bằng cách truyền bổ sung tham số `--allow-ecb`.
 *   **Quản lý IV / Nonce tự động và an toàn**:
     Hệ thống áp dụng độ dài IV chuẩn hóa: 16 bytes cho CBC, CFB, OFB, CTR, XTS; 12 bytes (96 bits) chuẩn cho GCM; 7–13 bytes cho CCM. Nếu người dùng không cung cấp IV, bộ sinh số ngẫu nhiên `AutoSeededRandomPool` của Crypto++ sẽ tự động sinh giá trị mới và lưu vào file sidecar.
 *   **Phát hiện và chặn tái sử dụng Nonce (Nonce Reuse Detection)**:
-    Đối với các mode CTR, CCM và GCM, `aestool` duy trì nhật ký kiểm tra cặp (Key Hash, Nonce). Nếu phát hiện một Nonce đã từng được sử dụng trước đó với cùng một khóa bí mật, chương trình lập tức ném ngoại lệ, dừng hoạt động và báo lỗi: `FATAL: Nonce reuse detected for stream/AEAD mode. Operation aborted to prevent keystream compromise.`
+    Đối với các mode CTR, CCM và GCM, `aes_tool` duy trì nhật ký kiểm tra cặp (Key Hash, Nonce). Nếu phát hiện một Nonce đã từng được sử dụng trước đó với cùng một khóa bí mật, chương trình lập tức ném ngoại lệ, dừng hoạt động và báo lỗi: `FATAL: Nonce reuse detected for stream/AEAD mode. Operation aborted to prevent keystream compromise.`
 
 ---
 
 ## 4. Xử Lý AEAD, Metadata Header & Xử Lý Lỗi An Toàn (Fail-Closed Mechanics)
 
-Mã hóa xác thực kèm dữ liệu bổ sung (AEAD) đóng vai trò đảm bảo đồng thời hai mục tiêu: Tính bảo mật (Confidentiality) và Tính toàn vẹn / Xác thực (Integrity / Authenticity).
+**Mã hóa xác thực kèm dữ liệu bổ sung (AEAD)** đóng vai trò đảm bảo đồng thời hai mục tiêu: 
+- Tính bảo mật (Confidentiality)
+- Tính toàn vẹn (Integrity)
+- Tính Xác thực (Authenticity)
 
 ### 4.1. Quy Trình Xử Lý Dữ Liệu AAD và Xác Minh Tag
 
@@ -142,7 +145,9 @@ Plaintext (P) + AAD  ----->  [ AES-GCM / CCM Encrypt ]  -----> Ciphertext (C)
                                                                  + Auth Tag (T)
 ```
 
-Trong quá trình giải mã, trình xử lý của Crypto++ (`GCM<AES>::Decryption` hoặc `CCM<AES>::Decryption`) tiến hành tính toán lại nhãn xác thực dựa trên Ciphertext nhận được và AAD được cung cấp. Phép so sánh giữa Tag tính toán và Tag lưu giữ được thực hiện theo thời gian hằng số (Constant-time comparison) nhằm chống tấn công kênh đệm thời gian (Timing Side-Channel Attacks).
+Trong quá trình giải mã, trình xử lý của Crypto++ (`GCM<AES>::Decryption` hoặc `CCM<AES>::Decryption`) tiến hành tính toán lại nhãn xác thực dựa trên Ciphertext nhận được và AAD được cung cấp.
+
+Phép so sánh giữa Tag tính toán và Tag lưu giữ được thực hiện theo thời gian hằng số (Constant-time comparison) nhằm chống tấn công kênh đệm thời gian (Timing Side-Channel Attacks).
 
 ### 4.2. Nguyên Lý Thất Bại An Toàn (Fail-Closed Behavior)
 
@@ -259,88 +264,27 @@ Nhằm đảm bảo khả năng kháng lỗi và xử lý an toàn trước các
 
 ---
 
-## 7. Thảo Luận An Toàn Hệ Thống (Security Engineering Discussion)
+## 7. An Toàn Hệ Thống - Security Engineering
 
 ### 7.1. An Toàn Cấp Độ Mode (Mode-Level Security)
 
-*   **Rủi ro từ ECB**: ECB hoàn toàn không ẩn giấu được mẫu hình dữ liệu. Đối với các file ảnh bitmap hoặc tài liệu có cấu trúc lặp lại, bản mã ECB vẫn hiển thị rõ ràng đường nét cấu trúc ban đầu, vi phạm nghiêm trọng tính an toàn IND-CPA.
-*   **Tấn công Padding Oracle trên CBC**: Khi sử dụng CBC mode không có xác thực kèm theo, kẻ tấn công có thể lợi dụng thông báo lỗi đệm (Padding Error vs. Decryption Error) của máy chủ để phục hồi toàn bộ bản rõ mà không cần biết khóa bí mật (như lỗ hổng POODLE). Do đó, CBC bắt buộc phải kết hợp với HMAC theo mô hình Encrypt-then-MAC.
-*   **Thảm họa tái sử dụng Nonce (Nonce Reuse Catastrophe)**:
-    Trong mode CTR và GCM, nếu dùng lại cùng một cặp $(K, \text{Nonce})$ cho 2 thông điệp khác nhau, kẻ tấn công thu được $C_1 \oplus C_2 = P_1 \oplus P_2$. Điều này cho phép bóc tách bản rõ bằng kỹ thuật phân tích tần suất hoặc Depth-2 Two-Time Pad Attack. Đối với GCM, việc lặp Nonce còn dẫn tới rò rỉ khóa băm xác thực $H$, làm mất hoàn toàn tính toàn vẹn của toàn bộ hệ thống.
+*   **Rủi ro từ ECB**: 
+
+    Đối với các file ảnh bitmap hoặc tài liệu có cấu trúc lặp lại, bản mã ECB vẫn hiển thị rõ ràng đường nét cấu trúc ban đầu vi phạm nghiêm trọng tính an toàn IND-CPA.
+
+*   **Tấn công Padding Oracle trên CBC**:
+    - CBC không có xác thực kèm theo, kẻ tấn công có thể lợi dụng thông báo lỗi đệm (Padding Error vs. Decryption Error) để phục hồi toàn bộ bản rõ mà không cần biết khóa bí mật (như lỗ hổng POODLE). 
+    - Do đó, CBC bắt buộc phải kết hợp với HMAC theo mô hình Encrypt-then-MAC.
+
+*   **Nonce Reuse Catastrophe**:
+    Trong mode CTR và GCM, nếu dùng lại cùng một cặp $(K, \text{Nonce})$ cho 2 thông điệp khác nhau, kẻ tấn công thu được $C_1 \oplus C_2 = P_1 \oplus P_2$. 
+    Điều này cho phép bóc tách bản rõ bằng kỹ thuật phân tích tần suất hoặc Depth-2 Two-Time Pad Attack. Đối với GCM, việc lặp Nonce còn dẫn tới rò rỉ khóa băm xác thực $H$, làm mất hoàn toàn tính toàn vẹn của toàn bộ hệ thống.
 *   **Giới hạn của XTS Mode**: XTS chỉ cung cấp tính bảo mật cho lưu trữ khối cứng mà không hỗ trợ nhãn xác thực Tag. Nếu kẻ tấn công ghi đè trực tiếp các sector, XTS không thể phát hiện sự thay đổi này.
 
-### 7.2. An Toàn Cấp Độ Triển Khai (Implementation-Level Security)
+### 7.2. An Toàn Cấp Độ Triển Khai — Implementation-Level Security
 
-*   **Sinh số ngẫu nhiên chuẩn Mật mã**: Tuyệt đối không sử dụng các hàm ngẫu nhiên giả như `rand()` của C hay `std::mt19937`. Mã nguồn phải bắt buộc dùng `Crypto++::AutoSeededRandomPool` để truy xuất trực tiếp nguồn entropy từ hệ điều hành (`/dev/urandom` trên Linux hoặc `CryptGenRandom` / `BCryptGenRandom` trên Windows).
-*   **Xóa bộ đệm nhạy cảm (Zeroization)**: Khóa bí mật và các giá trị trung gian phải được xóa khỏi RAM bằng các hàm xóa an toàn như `Crypto++::SecureZeroMemory` hoặc `memset_s` để tránh rò rỉ dữ liệu qua RAM dumps hoặc Swap files.
-
----
-
-## 8. Bảng Đối Chiếu Yêu Cầu & Phân Tích Khoảng Trống (Compliance Audit & Gap Analysis)
-
-Nhằm đáp ứng yêu cầu đối chiếu độc lập giữa tài liệu hướng dẫn `Cryptography_Labs.pdf` và mã nguồn thực tế tại repository GitHub (`JKay1209/nt219_final_lab`), bảng phân tích dưới đây tổng hợp chi tiết mức độ đáp ứng và các khoảng trống (gaps) cần lưu ý.
-
-| Hạng Mục Yêu Cầu (Cryptography_Labs.pdf) | Hiện Trạng Triển Khai Trong Repo GitHub | Mức Độ Đáp Ứng | Ghi Chú & Khoảng Trống (Gaps / Limitations) |
-| :--- | :--- | :--- | :--- |
-| **Thư viện Crypto++ độc lập** | Chỉ liên kết Crypto++, sử dụng CMake build system. | **100% Fully Compliant** | Không sử dụng OpenSSL hay thư viện ngoài khác. |
-| **Đủ 8 mode AES** | Đã triển khai ECB, CBC, OFB, CFB, CTR, XTS, CCM, GCM. | **100% Fully Compliant** | Chọn mode linh hoạt qua cờ `--mode`. |
-| **Cảnh báo & Giới hạn ECB 16 KiB** | Đã cài đặt cảnh báo Warning và chặn file > 16 KiB. | **100% Fully Compliant** | Mở khóa thành công bằng tham số `--allow-ecb`. |
-| **Tự động sinh & Quản lý IV/Nonce** | Dùng `AutoSeededRandomPool`, kiểm soát độ dài IV. | **100% Fully Compliant** | Đã hỗ trợ ghi vết ra file Sidecar JSON. |
-| **Chống tái sử dụng Nonce** | Phát hiện Nonce trùng lặp qua nhật ký kiểm tra Sidecar. | **95% Compliant (Gap)** | *Khoảng trống*: Cơ chế lưu trữ NonceHistory hiện tại lưu theo file sidecar; cần mở rộng DB tập trung nếu chạy đa tiến trình. |
-| **Xử lý AEAD & Fail-Closed** | Hỗ trợ `--aad`, `--aad-text`, xác minh Tag thời gian hằng số. | **100% Fully Compliant** | Ném ngoại lệ ngắt luồng và xóa bộ đệm khi sai Tag. |
-| **Trình chạy KAT (`--kat`)** | Tích hợp bộ đọc JSON và thực thi vectơ NIST. | **100% Fully Compliant** | Đã verify thành công các vectơ SP 800-38A/D. |
-| **Negative Testing Suite** | Tích hợp unit test âm tính cho sai Key, sai IV, đổi Tag. | **100% Fully Compliant** | Đảm bảo chương trình luôn ngắt an toàn (Fail-closed). |
-| **Đo đạc hiệu năng & 95% CI** | Thu thập chỉ số thông lượng, độ trễ và tính toán 95% CI. | **100% Fully Compliant** | Đã thực hiện đầy đủ bảng biểu và phân tích so sánh. |
-| **Bonus: Library Export & GUI** | Tạo target biên dịch `.so` / `.dll` và script Python PySide6. | **Bonus Completed (+5)** | Core mã hóa được tách riêng khỏi tầng giao diện GUI. |
-
----
-
-## 9. Phụ Lục Academic Integrity & Hướng Dẫn Biên Dịch Cross-Platform
-
-### 9.1. Tuyên Bố Liêm Chính Học Thuật (Academic Integrity Statement)
-
-Chúng tôi cam kết toàn bộ mã nguồn và báo cáo thử nghiệm Lab 1 là kết quả làm việc độc lập của nhóm, dựa trên việc nghiên cứu tài liệu chuẩn hóa FIPS-197, NIST SP 800-38 series và tài liệu hướng dẫn Crypto++. Các tham khảo thư viện mã nguồn mở và tập vectơ KATs đều được ghi nguồn rõ ràng. Toàn bộ kịch bản thực thi lỗi và tấn công thử nghiệm chỉ được vận hành trong môi trường sandbox nội bộ nhằm phục vụ mục đích học thuật.
-
-### 9.2. Hướng Dẫn Biên Dịch và Vận Hành Hệ Thống
-
-#### A. Biên dịch trên Linux (Ubuntu LTS)
-```bash
-# 1. Cài đặt phụ thuộc
-sudo apt-get update
-sudo apt-get install -y build-essential cmake libcrypto++-dev libcrypto++-doc libcrypto++-utils
-
-# 2. Tạo thư mục build và biên dịch
-mkdir -p build && cd build
-cmake -DCMAKE_BUILD_TYPE=Release ..
-cmake --build . --config Release
-
-# 3. Chạy kiểm thử tự động
-ctest --output-on-failure
-```
-
-#### B. Biên dịch trên Windows (MinGW64 / MSVC)
-```powershell
-# Sử dụng CMake với Visual Studio MSVC
-mkdir build
-cd build
-cmake -G "Visual Studio 17 2022" -A x64 ..
-cmake --build . --config Release
-
-# Hoặc sử dụng MinGW64
-cmake -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release ..
-mingw32-make -j4
-```
-
-#### C. Ví dụ Lệnh Chạy Thực Tế (`aestool`)
-```bash
-# 1. Mã hóa GCM với dữ liệu xác thực AAD và tự động sinh IV:
-./aestool encrypt --mode gcm --key-hex 603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4 \
-  --in plaintext.txt --out ciphertext.bin --aead --aad-text "Header-Metadata-v1"
-
-# 2. Giải mã GCM với nhãn xác thực Tag:
-./aestool decrypt --mode gcm --key-hex 603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4 \
-  --in ciphertext.bin --out recovered.txt --aead --aad-text "Header-Metadata-v1"
-
-# 3. Chạy trình thử nghiệm vectơ KATs:
-./aestool --kat ../tests/vectors_nist_kat.json
-```
+*   **Sinh số ngẫu nhiên chuẩn Mật mã**: 
+    - Tuyệt đối không sử dụng các hàm ngẫu nhiên giả như `rand()` của C hay `std::mt19937`. 
+    - Mã nguồn phải bắt buộc dùng `Crypto++::AutoSeededRandomPool` để truy xuất trực tiếp nguồn entropy từ hệ điều hành (`/dev/urandom` trên Linux hoặc `CryptGenRandom` / `BCryptGenRandom` trên Windows).
+*   **Xóa bộ đệm nhạy cảm (Zeroization)**: 
+Khóa bí mật và các giá trị trung gian phải được xóa khỏi RAM bằng các hàm xóa an toàn như `Crypto++::SecureZeroMemory` hoặc `memset_s` để tránh rò rỉ dữ liệu qua RAM dumps hoặc Swap files.
