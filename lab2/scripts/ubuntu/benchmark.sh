@@ -3,9 +3,9 @@
 # Benchmark Lab 2 - AES Modes.
 #
 # Usage:
-#   bash scripts/ubuntu/benmark.sh
-#   bash scripts/ubuntu/benmark.sh 30
-#   bash scripts/ubuntu/benmark.sh 10 --quick
+#   bash scripts/ubuntu/benchmark.sh
+#   bash scripts/ubuntu/benchmark.sh 30
+#   bash scripts/ubuntu/benchmark.sh 10 --quick
 #
 # Arguments:
 #   $1 = Number of benchmark runs (default: 30)
@@ -41,7 +41,7 @@ if [[ ! -x "$EXE" ]]; then
     exit 1
 fi
 
-OUTPUT_DIR="$LAB_DIR/outputs/ubuntu/benmark"
+OUTPUT_DIR="$LAB_DIR/outputs/ubuntu/benchmarks"
 mkdir -p "$OUTPUT_DIR"
 
 CSV="$OUTPUT_DIR/bench_lab2_ubuntu.csv"

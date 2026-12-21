@@ -10,7 +10,7 @@ do
 done
 
 COMPILER=${1: gcc} # default compiler is gcc, can be changed to clang
-KEY="outputs/key_bin/key.bin"
+KEY="keys/key.bin"
 
 # Khai báo map kích thước bytes và số lần chạy (runs) tương ứng
 declare -A SIZE=( [1]=1024 [4]=4096 [16]=16384 [256]=262144 [1024]=1048576 [8192]=8388608 )

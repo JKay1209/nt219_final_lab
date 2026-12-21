@@ -1,1 +1,0 @@
-This is example plaintext for negative testing
