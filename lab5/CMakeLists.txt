@@ -87,20 +87,38 @@ endif()
 # =============================================================================
 # Targets: choose exe/dll by macro
 # =============================================================================
-set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/hash_tool.cpp)
+set(NT_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/hash_digest_tool.cpp)
 set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Shared dependencies (linked by every target)
+# =============================================================================
+# hashclash
+# =============================================================================
+
+add_library(md5fastcoll_core STATIC
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block0.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1wang.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1stevens00.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1stevens01.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1stevens10.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/block1stevens11.cpp
+  D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/md5.cpp
+)
+
+target_include_directories(md5fastcoll_core PUBLIC D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/)
+
+# =============================================================================
+# hash_digest_modes -- this lab's own code (Tasks A-D + md5collide), shared by every
+# target below. Links md5fastcoll_core so md5collide.cpp can call find_collision().
 # ---------- Thư viện lõi ----------
 add_library(hash_digest_modes STATIC
   src/helpers.cpp
+  src/hasher.cpp
   src/taskA.cpp
   src/taskB.cpp
   src/taskC.cpp
   src/taskD.cpp
 )
-
-set_target_properties(hash_digest_modes PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_include_directories(hash_digest_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
@@ -108,7 +126,10 @@ target_link_libraries(hash_digest_modes PUBLIC
     OpenSSL::Crypto
     OpenSSL::SSL
     Threads::Threads
+    md5fastcoll_core
 )
+
+target_compile_definitions(hash_digest_modes PRIVATE NT_BUILD_DLL)
 
 # --- EXE: core + main() ---
 add_executable(hash_digest_tool ${NT_SRC})
@@ -124,7 +145,14 @@ if(BUILD_DLL)
     target_include_directories(hash_digest_core PUBLIC
         $<BUILD_INTERFACE:${NT_INC}>
         $<INSTALL_INTERFACE:include>)
-    target_link_libraries(hash_digest_core PRIVATE hash_digest_modes)
+
+    if(MSVC)
+        target_link_options(hash_digest_core PRIVATE "/WHOLEARCHIVE:$<TARGET_FILE:hash_digest_modes>")
+        target_link_libraries(hash_digest_core PRIVATE hash_digest_modes)
+    else()
+        target_link_libraries(hash_digest_core PRIVATE
+            "-Wl,--whole-archive" hash_digest_modes "-Wl,--no-whole-archive")
+    endif()
 
     set_target_properties(hash_digest_core PROPERTIES
     

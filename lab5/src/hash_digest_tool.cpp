@@ -1,36 +1,33 @@
-#if defined(NT_BUILD_EXE) && defined(NT_BUILD_DLL)
-    #error "Select only one: NT_BUILD_EXE or NT_BUILD_DLL"
-#elif !defined(NT_BUILD_EXE) && !defined(NT_BUILD_DLL)
-    #error "Define NT_BUILD_EXE or NT_BUILD_DLL"
-#endif
+#include "hash_digest_tool.hpp"
+#include "main.hpp"
 
-#include "helpers.hpp"
-#include "hasher.hpp"
-#include "taskA.hpp"
-#include "taskB.hpp"
-#include "taskC.hpp"
-#include "taskD.hpp"
-
+#include <iostream>
 #include <cstdlib>
 #include <fstream>
 #include <vector>
 
+constexpr unsigned int MD5_IV[4] = {0x67452301u, 0xefcdab89u, 0x98badcfeu, 0x10325476u};
+
+bool writeBinFile(const string& path, const Bytes& data) {
+    ofstream f(path, ios::binary);
+    if (!f) 
+        return false;
+    if (!data.empty())
+        f.write(reinterpret_cast<const char*>(data.data()), static_cast<streamsize>(data.size()));
+    return static_cast<bool>(f);
+}
 
 bool readBinFile(const string& path, Bytes& out) {
     ifstream f(path, ios::binary);
-    if (!f) return false;
+    if (!f) 
+        return false;
     out.assign(istreambuf_iterator<char>(f), istreambuf_iterator<char>());
     return !f.bad();
 }
 
-string defaultFastcollTool() {
-    if (const char* e = getenv("NT_HASHCLASH_FASTCOLL"); e != nullptr && *e != '\0')
-        return string(e);
-    return "md5_fastcoll";
-}
-
 int runProcess(const vector<string>& argvList) {
-    if (argvList.empty()) return -1;
+    if (argvList.empty()) 
+        return -1;
     vector<char*> cargv;
     cargv.reserve(argvList.size() + 1);
     for (const string& s : argvList)
@@ -38,24 +35,100 @@ int runProcess(const vector<string>& argvList) {
     cargv.push_back(nullptr);
 }
 
-int runMd5Collide(const string& tool, const string& prefix, const string& out1,
-                    const string& out2, Bytes& m1, Bytes& m2, Bytes& s1, Bytes& s2) {
-    const vector<string> cmd = prefix.empty()
-        ? vector<string>{tool, "-o", out1, out2}
-        : vector<string>{tool, "-p", prefix, "-o", out1, out2};
 
-    if (runProcess(cmd) != 0)
-        return ST_INTERNAL;
+// Reads one 64-byte block as 16 little-endian 32-bit words
+size_t loadBlock(istream& in, unsigned int block[16]) {
+    size_t len = 0;
+    for (int k = 0; k < 16; ++k) {
+        block[k] = 0;
+        for (int c = 0; c < 4; ++c) {
+            char ch = 0;
+            if (in.get(ch)) ++len;
+            else ch = 0;
+            block[k] += static_cast<unsigned int>(static_cast<unsigned char>(ch)) << (c * 8);
+        }
+    }
+    return len;
+}
 
-    Bytes b1, b2;
-    if (!readBinFile(out1, b1) || !readBinFile(out2, b2) || b1.empty() || b2.empty())
+void appendBlock(Bytes& out, const unsigned int block[16]) {
+    for (int k = 0; k < 16; ++k)
+        for (int c = 0; c < 4; ++c)
+            out.push_back(static_cast<unsigned char>((block[k] >> (c * 8)) & 0xFFu));
+}
+
+// Optional -p prefix file: both outputs will start with its raw bytes
+// The collision is found after a prefix you chose
+bool applyPrefix(const string& prefixPath, unsigned int IV[4], Bytes& prefixBytes) {
+    ifstream ifs(prefixPath, ios::binary);
+    if (!ifs) return false;
+    unsigned int block[16];
+    while (true) {
+        const size_t len = loadBlock(ifs, block);
+        if (len == 0) break;
+        appendBlock(prefixBytes, block);
+        md5_compress(IV, block);
+    }
+    return true;
+}
+
+int runMd5Collide(const string& prefix, const string& out1, const string& out2,
+                  Bytes& m1, Bytes& m2, Bytes& s1, Bytes& s2) {
+    unsigned int IV[4] = {MD5_IV[0], MD5_IV[1], MD5_IV[2], MD5_IV[3]};
+    Bytes prefixBytes;
+    if (!prefix.empty() && !applyPrefix(prefix, IV, prefixBytes))
         return ST_IO;
 
-    if (!hasher::digest("MD5", b1, m1) || !hasher::digest("MD5", b2, m2) ||
-        !hasher::digest("SHA256", b1, s1) || !hasher::digest("SHA256", b2, s2))
+    md5fastcoll_seed(static_cast<unsigned int>(time(nullptr)), 0x12345678u);
+    unsigned int msg1b0[16], msg1b1[16], msg2b0[16], msg2b1[16];
+    find_collision(IV, msg1b0, msg1b1, msg2b0, msg2b1, /*verbose=*/true);
+
+    Bytes d1 = prefixBytes, d2 = prefixBytes;
+    appendBlock(d1, msg1b0); 
+    appendBlock(d1, msg1b1);
+    appendBlock(d2, msg2b0); 
+    appendBlock(d2, msg2b1);
+
+    if (!writeBinFile(out1, d1) || !writeBinFile(out2, d2))
+        return ST_IO;
+
+    if (!hasher::digest("MD5", d1, m1) || !hasher::digest("MD5", d2, m2) ||
+        !hasher::digest("SHA256", d1, s1) || !hasher::digest("SHA256", d2, s2))
         return ST_INTERNAL;
 
     return (m1 == m2 && s1 != s2) ? ST_OK : ST_CRYPTO;
+}
+
+// ---------------- use hashclash library -------------------
+void md5fastcoll_seed(uint32 seed1, uint32 seed2)
+{
+    seed32_1 = seed1;
+    seed32_2 = seed2;
+}
+
+void find_collision(const uint32 IV[], uint32 msg1block0[], uint32 msg1block1[],
+                     uint32 msg2block0[], uint32 msg2block1[], bool verbose)
+{
+    if (verbose)
+        cout << "Generating first block: " << flush;
+    find_block0(msg1block0, IV);
+
+    uint32 IHV[4] = { IV[0], IV[1], IV[2], IV[3] };
+    md5_compress(IHV, msg1block0);
+
+    if (verbose)
+        cout << endl << "Generating second block: " << flush;
+    find_block1(msg1block1, IHV);
+
+    for (int t = 0; t < 16; ++t)
+    {
+        msg2block0[t] = msg1block0[t];
+        msg2block1[t] = msg1block1[t];
+    }
+    msg2block0[4] += 1 << 31; msg2block0[11] += 1 << 15; msg2block0[14] += 1 << 31;
+    msg2block1[4] += 1 << 31; msg2block1[11] -= 1 << 15; msg2block1[14] += 1 << 31;
+    if (verbose)
+        cout << endl;
 }
 
 
@@ -70,44 +143,46 @@ int runMd5Collide(const string& tool, const string& prefix, const string& out1,
 // NT_API-marked symbols such as these are exported).
 
 NT_API int nt_pki_gen_key(const char* outDir) {
-    if (outDir == nullptr) return ST_USAGE;
+    if (outDir == nullptr) 
+        return ST_USAGE;
     try {
         return taskD::cmdGenKey(outDir);
-    } catch (...) {
+    } 
+    catch (...) {
         return ST_INTERNAL;
     }
 }
 
 NT_API int nt_pki_gen_csr(const char* outDir, const char* domain) {
-    if (outDir == nullptr || domain == nullptr) return ST_USAGE;
+    if (outDir == nullptr || domain == nullptr) 
+        return ST_USAGE;
     try {
         return taskD::cmdGenCsr(outDir, domain);
-    } catch (...) {
+    } 
+    catch (...) {
         return ST_INTERNAL;
     }
 }
 
 NT_API int nt_pki_verify_csr(const char* csrPemPath) {
-    if (csrPemPath == nullptr) return ST_USAGE;
+    if (csrPemPath == nullptr) 
+        return ST_USAGE;
     try {
         return taskD::cmdVerify(csrPemPath);
-    } catch (...) {
+    } 
+    catch (...) {
         return ST_INTERNAL;
     }
 }
 
-// Real MD5 collision via HashClash, exported so a host app can demonstrate MD5 being broken
-// without going through the CLI. Writes <outDir>/col1.bin and <outDir>/col2.bin.
-// tool: fastcoll path/name, or NULL/"" for the NT_HASHCLASH_FASTCOLL env var / "md5_fastcoll".
-// prefix: optional -p file, or NULL/"" for none.
-// md5Equal / sha256Differs (either may be NULL): set to 0 or 1, but only once the files were
-// actually produced and hashed (status ST_OK or ST_CRYPTO) -- left at 0 otherwise.
-// Returns ST_OK only for a genuine MD5-only collision; see runMd5Collide()'s status table above.
 NT_API int nt_md5_collide(const char* tool, const char* prefix, const char* outDir,
                            int* md5Equal, int* sha256Differs) {
-    if (outDir == nullptr) return ST_USAGE;
-    if (md5Equal != nullptr) *md5Equal = 0;
-    if (sha256Differs != nullptr) *sha256Differs = 0;
+    if (outDir == nullptr) 
+        return ST_USAGE;
+    if (md5Equal != nullptr) 
+        *md5Equal = 0;
+    if (sha256Differs != nullptr) 
+        *sha256Differs = 0;
     try {
         const string t = (tool != nullptr && *tool != '\0') ? string(tool) : defaultFastcollTool();
         const string p = (prefix != nullptr) ? string(prefix) : string();
@@ -117,11 +192,14 @@ NT_API int nt_md5_collide(const char* tool, const char* prefix, const char* outD
         Bytes m1, m2, s1, s2;
         const int rc = runMd5Collide(t, p, out1, out2, m1, m2, s1, s2);
         if (rc == ST_OK || rc == ST_CRYPTO) {
-            if (md5Equal != nullptr) *md5Equal = (m1 == m2) ? 1 : 0;
-            if (sha256Differs != nullptr) *sha256Differs = (s1 != s2) ? 1 : 0;
+            if (md5Equal != nullptr) 
+                *md5Equal = (m1 == m2) ? 1 : 0;
+            if (sha256Differs != nullptr) 
+                *sha256Differs = (s1 != s2) ? 1 : 0;
         }
         return rc;
-    } catch (...) {
+    } 
+    catch (...) {
         return ST_INTERNAL;
     }
 }
