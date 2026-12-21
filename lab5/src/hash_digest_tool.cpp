@@ -146,10 +146,7 @@ void find_collision(const uint32 IV[], uint32 msg1block0[], uint32 msg1block1[],
 // =============================================================================================
 #if defined(NT_BUILD_DLL)
 
-// Task D (PKI) exported directly from here, as asked, instead of touching taskB.hpp/taskB.cpp:
-// thin NT_API wrappers around taskD::, using the same extern-"C"-dllexport macro taskB.hpp
-// already defines (hash_digest_core is built with CXX_VISIBILITY_PRESET hidden, so only
-// NT_API-marked symbols such as these are exported).
+#include "taskB.cpp"
 
 NT_API int nt_pki_gen_key(const char* outDir) {
     if (outDir == nullptr) 

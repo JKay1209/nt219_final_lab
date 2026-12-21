@@ -1,13 +1,19 @@
 #pragma once
 
-#if defined(NT_BUILD_DLL)
-    #if defined(_WIN32)
+#if defined(_WIN32)
+    #if defined(NT_BUILD_DLL)
         #define NT_API extern "C" __declspec(dllexport)
+    #elif defined(NT_BUILD_EXE)
+        #define NT_API extern "C" 
     #else
-        #define NT_API extern "C" __attribute__((visibility("default")))
+        #define NT_API extern "C" __declspec(dllimport)
     #endif
 #else
-    #define NT_API
+    #if defined(NT_BUILD_DLL)
+        #define NT_API extern "C" __attribute__((visibility("default")))
+    #else
+        #define NT_API extern "C" 
+    #endif
 #endif
 
 #include <stddef.h>
