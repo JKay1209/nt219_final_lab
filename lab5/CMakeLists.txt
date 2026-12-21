@@ -105,6 +105,12 @@ add_library(md5fastcoll_core STATIC
   D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/md5.cpp
 )
 
+set_target_properties(md5fastcoll_core PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)
+
 target_include_directories(md5fastcoll_core PUBLIC D:/UIT/NT219_MMH/libs/hashclash/src/md5fastcoll/)
 
 # =============================================================================
@@ -115,9 +121,14 @@ add_library(hash_digest_modes STATIC
   src/helpers.cpp
   src/hasher.cpp
   src/taskA.cpp
-  src/taskB.cpp
   src/taskC.cpp
   src/taskD.cpp
+)
+
+set_target_properties(hash_digest_modes PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
 )
 
 target_include_directories(hash_digest_modes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

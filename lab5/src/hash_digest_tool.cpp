@@ -6,6 +6,8 @@
 #include <fstream>
 #include <vector>
 
+using namespace std;
+
 constexpr unsigned int MD5_IV[4] = {0x67452301u, 0xefcdab89u, 0x98badcfeu, 0x10325476u};
 
 bool writeBinFile(const string& path, const Bytes& data) {
@@ -25,6 +27,13 @@ bool readBinFile(const string& path, Bytes& out) {
     return !f.bad();
 }
 
+string defaultFastcollTool() {
+    if (const char* e = getenv("NT_HASHCLASH_FASTCOLL"); e != nullptr && *e != '\0')
+        return string(e);
+    return "md5_fastcoll";
+}
+
+
 int runProcess(const vector<string>& argvList) {
     if (argvList.empty()) 
         return -1;
@@ -35,8 +44,6 @@ int runProcess(const vector<string>& argvList) {
     cargv.push_back(nullptr);
 }
 
-
-// Reads one 64-byte block as 16 little-endian 32-bit words
 size_t loadBlock(istream& in, unsigned int block[16]) {
     size_t len = 0;
     for (int k = 0; k < 16; ++k) {
@@ -57,8 +64,6 @@ void appendBlock(Bytes& out, const unsigned int block[16]) {
             out.push_back(static_cast<unsigned char>((block[k] >> (c * 8)) & 0xFFu));
 }
 
-// Optional -p prefix file: both outputs will start with its raw bytes
-// The collision is found after a prefix you chose
 bool applyPrefix(const string& prefixPath, unsigned int IV[4], Bytes& prefixBytes) {
     ifstream ifs(prefixPath, ios::binary);
     if (!ifs) return false;
@@ -73,30 +78,34 @@ bool applyPrefix(const string& prefixPath, unsigned int IV[4], Bytes& prefixByte
 }
 
 int runMd5Collide(const string& prefix, const string& out1, const string& out2,
-                  Bytes& m1, Bytes& m2, Bytes& s1, Bytes& s2) {
-    unsigned int IV[4] = {MD5_IV[0], MD5_IV[1], MD5_IV[2], MD5_IV[3]};
-    Bytes prefixBytes;
-    if (!prefix.empty() && !applyPrefix(prefix, IV, prefixBytes))
-        return ST_IO;
+            Bytes& m1, Bytes& m2, Bytes& s1, Bytes& s2) {
+        unsigned int IV[4] = {MD5_IV[0], MD5_IV[1], MD5_IV[2], MD5_IV[3]};
+        Bytes prefixBytes;
+        if (!prefix.empty() && !applyPrefix(prefix, IV, prefixBytes))
+            return ST_IO;
 
-    md5fastcoll_seed(static_cast<unsigned int>(time(nullptr)), 0x12345678u);
-    unsigned int msg1b0[16], msg1b1[16], msg2b0[16], msg2b1[16];
-    find_collision(IV, msg1b0, msg1b1, msg2b0, msg2b1, /*verbose=*/true);
+        // Runs HashClash's md5fastcoll search (linked in, see md5fastcoll_api.hpp): two 128-byte
+        // message blocks that compress IV to the same MD5 chaining value as a second, different
+        // pair of blocks. Must be seeded first (see md5fastcoll_seed()'s own comment) --
+        // time-based seed1 + fixed seed2, exactly as upstream md5fastcoll's main() does.
+        md5fastcoll_seed(static_cast<unsigned int>(time(nullptr)), 0x12345678u);
+        unsigned int msg1b0[16], msg1b1[16], msg2b0[16], msg2b1[16];
+        find_collision(IV, msg1b0, msg1b1, msg2b0, msg2b1, /*verbose=*/true);
 
-    Bytes d1 = prefixBytes, d2 = prefixBytes;
-    appendBlock(d1, msg1b0); 
-    appendBlock(d1, msg1b1);
-    appendBlock(d2, msg2b0); 
-    appendBlock(d2, msg2b1);
+        Bytes d1 = prefixBytes, d2 = prefixBytes;
+        appendBlock(d1, msg1b0); 
+        appendBlock(d1, msg1b1);
+        appendBlock(d2, msg2b0); 
+        appendBlock(d2, msg2b1);
 
-    if (!writeBinFile(out1, d1) || !writeBinFile(out2, d2))
-        return ST_IO;
+        if (!writeBinFile(out1, d1) || !writeBinFile(out2, d2))
+            return ST_IO;
 
-    if (!hasher::digest("MD5", d1, m1) || !hasher::digest("MD5", d2, m2) ||
-        !hasher::digest("SHA256", d1, s1) || !hasher::digest("SHA256", d2, s2))
-        return ST_INTERNAL;
+        if (!hasher::digest("MD5", d1, m1) || !hasher::digest("MD5", d2, m2) ||
+            !hasher::digest("SHA256", d1, s1) || !hasher::digest("SHA256", d2, s2))
+            return ST_INTERNAL;
 
-    return (m1 == m2 && s1 != s2) ? ST_OK : ST_CRYPTO;
+        return (m1 == m2 && s1 != s2) ? ST_OK : ST_CRYPTO;
 }
 
 // ---------------- use hashclash library -------------------
