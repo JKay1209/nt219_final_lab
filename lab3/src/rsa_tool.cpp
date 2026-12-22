@@ -533,7 +533,7 @@ static int cmdBench(const Args& a) {
     map<int, pair<string, string>> hybridKeys;   // bits -> {pub, priv}
     for (int bits : keyBits) {
         const string base = keyDir + "/" + to_string(bits);
-        if (!taskD::genKeyFiles(bits, base))
+        if (!taskD::genKeyFiles(bits, base, true))
             throw Error("cannot generate hybrid key (" + to_string(bits) + " bits) in " + base, ST_INTERNAL);
         hybridKeys[bits] = {base + "/public.pem", base + "/private.pem"};
     }

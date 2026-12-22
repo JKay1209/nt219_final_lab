@@ -54,7 +54,7 @@ size_t taskD::modulusBytes(EVP_PKEY* k) {
 }
 
 // mode 1: writes private/public .pem/.der into the current directory
-bool taskD::genKeyFiles(int bits, const string& dir) {
+bool taskD::genKeyFiles(int bits, const string& dir, bool quiet) {
     if (bits != 2048 && bits != 3072 && bits != 4096) {
         cerr << "Bits must be 2048, 3072 or 4096\n";
         return false;
@@ -90,7 +90,7 @@ bool taskD::genKeyFiles(int bits, const string& dir) {
     for (const string& f : {priPem, priDer})
         filesystem::permissions(f, filesystem::perms::owner_read | filesystem::perms::owner_write,
                                 filesystem::perm_options::replace, ec);
-    if (ok) {
+    if (ok && !quiet) {
         cout << "-- Saved in: " << base.string() << " --\n";
         for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
             cout << "   " << (base / f).string() << "\n";

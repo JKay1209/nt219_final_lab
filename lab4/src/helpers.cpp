@@ -377,7 +377,8 @@ bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
         cerr << "Cannot save file: " << path << endl;
         return false;
     }
-    if (isPrivate) setPrivatePerms(path);              // restrict before the secret is written
+    if (isPrivate) 
+        setPrivatePerms(path);              // restrict before the secret is written
     int ok;
     if (isPrivate)
         ok = pem ? PEM_write_bio_PKCS8PrivateKey(G(bio), key, nullptr, nullptr, 0, nullptr, nullptr)
@@ -391,7 +392,7 @@ bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem) {
     return true;
 }
 
-bool saveKeyFiles(const string& dir, EVP_PKEY* key) {
+bool saveKeyFiles(const string& dir, EVP_PKEY* key, bool quiet) {
     error_code ec;
     filesystem::path base = dir.empty() ? filesystem::current_path(ec) : filesystem::path(dir);
     filesystem::create_directories(base, ec);
@@ -403,7 +404,8 @@ bool saveKeyFiles(const string& dir, EVP_PKEY* key) {
               saveKey((base / "private.der").string(), key, true, false) &&
               saveKey((base / "public.pem").string(), key, false, true) &&
               saveKey((base / "public.der").string(), key, false, false);
-    if (ok) {
+              
+    if (ok && !quiet) {
         cout << "-- Saved in: " << base.string() << " --\n";
         for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
             cout << "   " << (base / f).string() << "\n";

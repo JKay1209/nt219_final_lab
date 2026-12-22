@@ -98,7 +98,7 @@ bool checkKey(EVP_PKEY* key);
 Key generateKey(const string& alg);
 
 // Writes private.pem/.der (PKCS#8, 0600) and public.pem/.der (SPKI) into dir (created if missing)
-bool saveKeyFiles(const string& dir, EVP_PKEY* key);
+bool saveKeyFiles(const string& dir, EVP_PKEY* key, bool quiet = false);
 
 bool saveKey(const string& path, EVP_PKEY* key, bool isPrivate, bool pem);
 

@@ -46,7 +46,7 @@ namespace taskD {
     size_t modulusBytes(EVP_PKEY* k);
 
     // mode 1: writes private/public .pem/.der into the current directory
-    bool genKeyFiles(int bits, const string& dir);
+    bool genKeyFiles(int bits, const string& dir, bool quiet = false);
 
     // ================= RSA-OAEP (SHA-256, MGF1-SHA-256) =================
     // enc = true: encrypt with public key, false: decrypt with private key

@@ -194,7 +194,7 @@ namespace ecies {
         string why;
         int rc = deriveShared(privPath, pubPath, z, why);
         if (rc != ST_OK) {
-            cerr << "ERROR: " << why << "\n";
+            cerr << "ERROR: " << why << endl;
             return rc;
         }
         Bytes payload = hexOut ? Bytes(toHex(z).begin(), toHex(z).end()) : z;
@@ -202,7 +202,7 @@ namespace ecies {
             cerr << "ERROR: cannot write output\n";
             return ST_IO;
         }
-        cout << "Shared secret Z (" << z.size() << " bytes) -> " << outPath << "\n"
+        cout << "Shared secret Z (" << z.size() << " bytes) -> " << outPath << endl
              << "WARNING: Z is the raw ECDH output, not uniformly random; derive an actual key "
                 "with HKDF (or similar) before using it, never use Z directly as a symmetric key.\n";
         return ST_OK;
@@ -249,7 +249,7 @@ namespace ecies {
     }
 
     // ================= C-F3 =================
-    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath) {
+    int cmdEncrypt(const string& pubPath, const string& inPath, const string& outPath, bool quiet) {
         if (!fileExists(pubPath) || !fileExists(inPath)) {
             cerr << "ERROR: file not found\n";
             return ST_IO;
@@ -305,7 +305,10 @@ namespace ecies {
 
         PartFile part{outPath + ".part"};
         ofstream out(part.path, ios::binary | ios::trunc);
-        if (!out) { cerr << "ERROR: cannot write output\n"; return ST_IO; }
+        if (!out) { 
+            cerr << "ERROR: cannot write output\n"; 
+            return ST_IO; 
+        }
         out.write(reinterpret_cast<const char*>(hdr.data()), static_cast<streamsize>(hdr.size()));
 
         Bytes buf(CHUNK), obuf(CHUNK);
@@ -318,19 +321,27 @@ namespace ecies {
             left -= n;
         }
         Bytes tag;
-        if (!g.finishEnc(tag)) return ST_INTERNAL;
+        if (!g.finishEnc(tag)) 
+            return ST_INTERNAL;
         out.write(reinterpret_cast<const char*>(tag.data()), static_cast<streamsize>(tag.size()));
         out.flush();
-        if (!out) { cerr << "ERROR: write failed\n"; return ST_IO; }
+        if (!out) { 
+            cerr << "ERROR: write failed\n"; 
+            return ST_IO; 
+        }
         out.close();
-        if (!commit(part.path, outPath)) { cerr << "ERROR: cannot create output\n"; return ST_IO; }
+        if (!commit(part.path, outPath)) { 
+            cerr << "ERROR: cannot create output\n"; 
+            return ST_IO; 
+        }
         part.keep = true;
-        cout << "Encrypted (mode " << mode << ", " << alg << ") -> " << outPath << "\n";
+        if (!quiet)
+            cout << "Encrypted (mode " << mode << ", " << alg << ") -> " << outPath << endl;
         return ST_OK;
     }
 
     // ================= C-F4 =================
-    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath) {
+    int cmdDecrypt(const string& privPath, const string& inPath, const string& outPath, bool quiet) {
         if (!fileExists(privPath) || !fileExists(inPath)) {
             cerr << "ERROR: file not found\n";
             return ST_IO;
@@ -425,7 +436,8 @@ namespace ecies {
             return ST_IO; 
         }
         part.keep = true;
-        cout << "Decrypted -> " << outPath << "\n";
+        if (!quiet)
+            cout << "Decrypted -> " << outPath << endl;
         return ST_OK;
     }
 

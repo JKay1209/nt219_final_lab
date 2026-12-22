@@ -54,7 +54,7 @@ if errorlevel 1 (
 if /I "%COMPILER%" == "msvc" (
     set "BUILD_DIR=build/window_msvc"
     set GENERATOR=-G "Visual Studio 18 2026" -A x64
-    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\ecc_tool.exe"
     set "CMAKE_CXX_COMPILER="
     set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/msvc"
     if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
@@ -70,7 +70,7 @@ if /I "%COMPILER%" == "msvc" (
 if /I "%COMPILER%"=="gcc" (
     set "BUILD_DIR=build/window_gcc"
     set GENERATOR=-G "MinGW Makefiles"
-    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\ecc_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=g++.exe"
     set "RUNTIME_FLAG="
     set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/gcc"
@@ -86,7 +86,7 @@ if /I "%COMPILER%"=="gcc" (
 if /I "%COMPILER%"=="clang" (
     set "BUILD_DIR=build/window_clang"
     set GENERATOR=-G "MinGW Makefiles"
-    set "EXE=!BUILD_DIR:/=\!\rsa_tool.exe"
+    set "EXE=!BUILD_DIR:/=\!\ecc_tool.exe"
     set "CMAKE_CXX_COMPILER=-DCMAKE_CXX_COMPILER=clang++.exe"
     set "OPENSSL_ROOT_DIR=D:/UIT/NT219_MMH/libs/openssl-4.0.2/clang"
     if "%MSVC_RUNTIME%"=="" set "MSVC_RUNTIME=MultiThreaded"
