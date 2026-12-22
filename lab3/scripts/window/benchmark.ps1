@@ -20,10 +20,10 @@ $BenchDir   = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "outputs\window
 $FinalCsv   = [System.IO.Path]::GetFullPath((Join-Path $BenchDir "bench_lab3_window_${Compiler}.csv"))
 
 if ($Compiler -eq "msvc") {
-    $ExePath = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\Release\aes_tool.exe"))
+    $ExePath = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\Release\rsa_tool.exe"))
 }
 else {
-    $ExePath    = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\aes_tool.exe"))
+    $ExePath    = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\rsa_tool.exe"))
 }
 
 # =====================================================================

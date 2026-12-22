@@ -18,6 +18,9 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 
 using namespace std;
 
@@ -199,6 +202,27 @@ struct Args {
     bool flag(const string& k) const { return flags.count(k) > 0; }
 };
 
+// ================= Stats Benchmark =================
+struct Stats { double mean, median, sd, ci95; };
+
+static Stats stats(vector<double> x) {
+    size_t n = x.size();
+    double m = 0;
+    for (double v : x) 
+        m += v;
+    m /= (double)n;
+    double ss = 0;
+    for (double v : x) 
+        ss += (v - m) * (v - m);
+    double sd = n > 1 ? sqrt(ss / (double)(n - 1)) : 0;
+    sort(x.begin(), x.end());
+    double med = n % 2 ? x[n / 2] : (x[n / 2 - 1] + x[n / 2]) / 2;
+    double df = n > 1 ? (double)(n - 1) : 1;
+    double t = 1.96 + 2.4 / df;                 // xap xi t_{0.975, df}
+    return {m, med, sd, t * sd / sqrt((double)n)};
+}
+
+
 static const set<string> BOOL_FLAGS = {"hex", "force", "show-private", "help"};
 
 static Args parseArgs(int argc, char** argv) {
@@ -247,6 +271,8 @@ Task B (khoa RSA)
    kem-encrypt --pub F --in F --out F
    kem-decrypt --priv F --in F --out F
    kem-selftest                           (E-T1..E-T9)
+
+   bench --runs N [--quick] [--out F.csv]  RSA keygen/OAEP (3072 vs 4096) + hybrid throughput (1KiB/1MiB/100MiB)\n"
 
 Exit code: 0 ok, 1 usage/input, 2 I/O, 3 malformed data, 4 crypto failure, 5 internal
 Ket qua ra stdout, thong bao loi ra stderr.
@@ -432,11 +458,145 @@ static int cmdKem(const Args& a, bool enc) {
     return rc;
 }
 
+// ================= Benchmark =================
+static int cmdBench(const Args& a) {
+    size_t runs = toSize(a.get("runs", "30"), "--runs");
+    if (runs < 2) 
+        throw Error("--runs must be >= 2");
+    const bool quick = a.flag("quick");
+
+    // Thư mục khóa: cố định, không xóa sau khi chạy (cwd = lab3)
+    const string keyDir = "lab3/keys/hybrid_key";
+    error_code ec;
+    filesystem::create_directories(keyDir, ec);
+    if (ec) 
+        throw Error("cannot create key directory: " + keyDir, ST_IO);
+
+    // Thư mục tạm cho plaintext/package/output: vẫn dùng temp, dọn sau khi xong
+    string tmp = (filesystem::temp_directory_path(ec) / "lab3_bench_tmp").string();
+    filesystem::remove_all(tmp, ec);
+    filesystem::create_directories(tmp, ec);
+    if (ec) 
+        throw Error("cannot create temp directory", ST_IO);
+    struct DirGuard { string d; ~DirGuard() { error_code e; filesystem::remove_all(d, e); } } guard{tmp};
+
+    using clk = chrono::steady_clock;
+    string csv = "operation,key_bits,size_bytes,runs,"
+                 "lat_mean_us,lat_median_us,lat_sd_us,lat_ci95_us,"
+                 "thr_mean_MBps,thr_median_MBps,thr_sd_MBps,thr_ci95_MBps\n";
+
+    const Stats ZERO{0, 0, 0, 0};
+
+    cout << "operation            bits  size         MB/s(mean +- CI95)      latency us/op (mean)      runs\n";
+
+    auto addRow = [&](const string& op, int bits, uint64_t size, size_t n,
+                       const Stats& lat, const Stats& thr) {
+        csv += op + "," + to_string(bits) + "," + to_string(size) + "," + to_string(n) + "," +
+               to_string(lat.mean) + "," + to_string(lat.median) + "," + to_string(lat.sd) + "," + to_string(lat.ci95) + "," +
+               to_string(thr.mean) + "," + to_string(thr.median) + "," + to_string(thr.sd) + "," + to_string(thr.ci95) + "\n";
+
+        printf("%-20s %-5d %-12llu %9.2f +- %-7.2f      %10.2f                %zu\n",
+               op.c_str(), bits, (unsigned long long)size, thr.mean, thr.ci95, lat.mean, n);
+        fflush(stdout);
+    };
+
+    const vector<int> keyBits = {2048, 3072, 4096};
+
+    // ---------- RSA-OAEP encrypt / decrypt ----------
+    for (int bits : keyBits) {
+        Key key = taskB::genKey(bits);
+        if (!key) 
+            throw Error("keygen failed", ST_INTERNAL);
+        Bytes msg = randBytes(32), ct;
+
+        vector<double> encLat, decLat;
+        for (size_t i = 0; i < runs; ++i) {
+            Bytes out;
+            auto t0 = clk::now();
+            if (!taskD::oaep(true, G(key), msg, out)) 
+                throw Error("oaep encrypt failed", ST_INTERNAL);
+            encLat.push_back(chrono::duration<double, micro>(clk::now() - t0).count());
+            ct = out;
+        }
+        for (size_t i = 0; i < runs; ++i) {
+            Bytes out;
+            auto t0 = clk::now();
+            if (!taskD::oaep(false, G(key), ct, out)) 
+                throw Error("oaep decrypt failed", ST_INTERNAL);
+            decLat.push_back(chrono::duration<double, micro>(clk::now() - t0).count());
+        }
+        addRow("rsa-oaep-encrypt", bits, msg.size(), runs, stats(encLat), ZERO);
+        addRow("rsa-oaep-decrypt", bits, msg.size(), runs, stats(decLat), ZERO);
+    }
+
+    // ---------- Hybrid mode (RSA-OAEP + AES-256-GCM): throughput at 1 KiB / 1 MiB / 100 MiB ----------
+    map<int, pair<string, string>> hybridKeys;   // bits -> {pub, priv}
+    for (int bits : keyBits) {
+        const string base = keyDir + "/" + to_string(bits);
+        if (!taskD::genKeyFiles(bits, base))
+            throw Error("cannot generate hybrid key (" + to_string(bits) + " bits) in " + base, ST_INTERNAL);
+        hybridKeys[bits] = {base + "/public.pem", base + "/private.pem"};
+    }
+    
+    vector<pair<string, uint64_t>> sizes = {{"1KiB", 1024ull}, {"1MiB", 1ull << 20}, {"10MiB", 10ull << 20},{"100MiB", 100ull << 20}};
+    if (quick) 
+        sizes = {{"1KiB", 1024ull}, {"1MiB", 1ull << 20}};   
+
+    for (int bits : keyBits) {
+        const string& pub = hybridKeys[bits].first;
+        const string& priv = hybridKeys[bits].second;
+
+        for (auto& [label, sz] : sizes) {
+            size_t nRuns = runs;
+            if (sz >= (10ull << 20))
+                nRuns = quick ? 3 : min<size_t>(runs, 10);
+            else if (quick)
+                nRuns = max<size_t>(3, runs / 5);
+
+            const string inPath = tmp + "/pt_" + to_string(bits) + "_" + label + ".bin";
+            if (!writeFile(inPath, randBytes(sz)))
+                throw Error("cannot write plaintext file", ST_IO);
+
+            vector<double> encLat, decLat, encThr, decThr;
+            for (size_t i = 0; i < nRuns; ++i) {
+                const string pkg = tmp + "/pkg_" + to_string(bits) + "_" + label + ".bin";
+                removeFile(pkg);
+                auto t0 = clk::now();
+                if (taskD::encryptFile(pub, inPath, pkg) != ST_OK)
+                    throw Error("hybrid encrypt failed", ST_INTERNAL);
+                double us = chrono::duration<double, micro>(clk::now() - t0).count();
+                encLat.push_back(us);
+                encThr.push_back((double)sz / us);
+
+                const string out = tmp + "/out_" + to_string(bits) + "_" + label + ".bin";
+                removeFile(out);
+                t0 = clk::now();
+                if (taskD::decryptFile(priv, pkg, out) != ST_OK)
+                    throw Error("hybrid decrypt failed", ST_INTERNAL);
+                us = chrono::duration<double, micro>(clk::now() - t0).count();
+                decLat.push_back(us);
+                decThr.push_back((double)sz / us);
+            }
+            addRow("hybrid-encrypt-" + label, bits, sz, nRuns, stats(encLat), stats(encThr));
+            addRow("hybrid-decrypt-" + label, bits, sz, nRuns, stats(decLat), stats(decThr));
+        }
+    }
+
+    if (a.has("out")) {
+        if (!writeFile(a.get("out"), Bytes(csv.begin(), csv.end()))) throw Error("cannot write CSV", ST_IO);
+        cout << "CSV -> " << a.get("out") << "\n";
+    }
+    return ST_OK;
+}
+
 // ================= main =================
 int main(int argc, char** argv) {
     try {
         Args a = parseArgs(argc, argv);
-        if (a.flag("help") || a.cmd.empty() || a.cmd == "help") { usage(); return (a.flag("help") || a.cmd == "help") ? 0 : ST_USAGE; }
+        if (a.flag("help") || a.cmd.empty() || a.cmd == "help") { 
+            usage(); 
+            return (a.flag("help") || a.cmd == "help") ? 0 : ST_USAGE; 
+        }
         const string& c = a.cmd;
         if (c == "mod-add" || c == "mod-sub" || c == "mod-mul" || c == "mod-exp") return cmdModOp(a);
         if (c == "gcd") return cmdGcd(a);
@@ -456,6 +616,7 @@ int main(int argc, char** argv) {
         if (c == "kem-encrypt") return cmdKem(a, true);
         if (c == "kem-decrypt") return cmdKem(a, false);
         if (c == "kem-selftest") { taskE::runSelfTest(); return ST_OK; }
+        if (c == "bench") return cmdBench(a);
         throw Error("unknown subcommand: " + c);
     }
     catch (const Error& e) {
