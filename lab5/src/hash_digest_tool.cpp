@@ -1,248 +1,110 @@
 #include "hash_digest_tool.hpp"
-#include "main.hpp"
+#include "taskD.hpp"
 
 #include <iostream>
-#include <cstdlib>
-#include <fstream>
-#include <vector>
 
 using namespace std;
 
-constexpr unsigned int MD5_IV[4] = {0x67452301u, 0xefcdab89u, 0x98badcfeu, 0x10325476u};
+static const taskD::Output console{cout, cerr, stderr};
 
-bool writeBinFile(const string& path, const Bytes& data) {
-    ofstream f(path, ios::binary);
-    if (!f) 
-        return false;
-    if (!data.empty())
-        f.write(reinterpret_cast<const char*>(data.data()), static_cast<streamsize>(data.size()));
-    return static_cast<bool>(f);
-}
-
-bool readBinFile(const string& path, Bytes& out) {
-    ifstream f(path, ios::binary);
-    if (!f) 
-        return false;
-    out.assign(istreambuf_iterator<char>(f), istreambuf_iterator<char>());
-    return !f.bad();
-}
-
-string defaultFastcollTool() {
-    if (const char* e = getenv("NT_HASHCLASH_FASTCOLL"); e != nullptr && *e != '\0')
-        return string(e);
-    return "md5_fastcoll";
-}
-
-
-int runProcess(const vector<string>& argvList) {
-    if (argvList.empty()) 
-        return -1;
-    vector<char*> cargv;
-    cargv.reserve(argvList.size() + 1);
-    for (const string& s : argvList)
-        cargv.push_back(const_cast<char*>(s.c_str()));
-    cargv.push_back(nullptr);
-}
-
-size_t loadBlock(istream& in, unsigned int block[16]) {
-    size_t len = 0;
-    for (int k = 0; k < 16; ++k) {
-        block[k] = 0;
-        for (int c = 0; c < 4; ++c) {
-            char ch = 0;
-            if (in.get(ch)) ++len;
-            else ch = 0;
-            block[k] += static_cast<unsigned int>(static_cast<unsigned char>(ch)) << (c * 8);
-        }
-    }
-    return len;
-}
-
-void appendBlock(Bytes& out, const unsigned int block[16]) {
-    for (int k = 0; k < 16; ++k)
-        for (int c = 0; c < 4; ++c)
-            out.push_back(static_cast<unsigned char>((block[k] >> (c * 8)) & 0xFFu));
-}
-
-bool applyPrefix(const string& prefixPath, unsigned int IV[4], Bytes& prefixBytes) {
-    ifstream ifs(prefixPath, ios::binary);
-    if (!ifs) return false;
-    unsigned int block[16];
-    while (true) {
-        const size_t len = loadBlock(ifs, block);
-        if (len == 0) break;
-        appendBlock(prefixBytes, block);
-        md5_compress(IV, block);
-    }
-    return true;
-}
-
-int runMd5Collide(const string& prefix, const string& out1, const string& out2,
-            Bytes& m1, Bytes& m2, Bytes& s1, Bytes& s2) {
-        unsigned int IV[4] = {MD5_IV[0], MD5_IV[1], MD5_IV[2], MD5_IV[3]};
-        Bytes prefixBytes;
-        if (!prefix.empty() && !applyPrefix(prefix, IV, prefixBytes))
-            return ST_IO;
-
-        // Runs HashClash's md5fastcoll search (linked in, see md5fastcoll_api.hpp): two 128-byte
-        // message blocks that compress IV to the same MD5 chaining value as a second, different
-        // pair of blocks. Must be seeded first (see md5fastcoll_seed()'s own comment) --
-        // time-based seed1 + fixed seed2, exactly as upstream md5fastcoll's main() does.
-        md5fastcoll_seed(static_cast<unsigned int>(time(nullptr)), 0x12345678u);
-        unsigned int msg1b0[16], msg1b1[16], msg2b0[16], msg2b1[16];
-        find_collision(IV, msg1b0, msg1b1, msg2b0, msg2b1, /*verbose=*/true);
-
-        Bytes d1 = prefixBytes, d2 = prefixBytes;
-        appendBlock(d1, msg1b0); 
-        appendBlock(d1, msg1b1);
-        appendBlock(d2, msg2b0); 
-        appendBlock(d2, msg2b1);
-
-        if (!writeBinFile(out1, d1) || !writeBinFile(out2, d2))
-            return ST_IO;
-
-        if (!hasher::digest("MD5", d1, m1) || !hasher::digest("MD5", d2, m2) ||
-            !hasher::digest("SHA256", d1, s1) || !hasher::digest("SHA256", d2, s2))
-            return ST_INTERNAL;
-
-        return (m1 == m2 && s1 != s2) ? ST_OK : ST_CRYPTO;
-}
-
-// ---------------- use hashclash library -------------------
-void md5fastcoll_seed(uint32 seed1, uint32 seed2)
-{
-    seed32_1 = seed1;
-    seed32_2 = seed2;
-}
-
-void find_collision(const uint32 IV[], uint32 msg1block0[], uint32 msg1block1[],
-                     uint32 msg2block0[], uint32 msg2block1[], bool verbose)
-{
-    if (verbose)
-        cout << "Generating first block: " << flush;
-    find_block0(msg1block0, IV);
-
-    uint32 IHV[4] = { IV[0], IV[1], IV[2], IV[3] };
-    md5_compress(IHV, msg1block0);
-
-    if (verbose)
-        cout << endl << "Generating second block: " << flush;
-    find_block1(msg1block1, IHV);
-
-    for (int t = 0; t < 16; ++t)
-    {
-        msg2block0[t] = msg1block0[t];
-        msg2block1[t] = msg1block1[t];
-    }
-    msg2block0[4] += 1 << 31; msg2block0[11] += 1 << 15; msg2block0[14] += 1 << 31;
-    msg2block1[4] += 1 << 31; msg2block1[11] -= 1 << 15; msg2block1[14] += 1 << 31;
-    if (verbose)
-        cout << endl;
-}
-
-
-// =============================================================================================
-// DLL / SO build
-// =============================================================================================
+// ============================================================================
+// DLL - C API
+// ============================================================================
 #if defined(NT_BUILD_DLL)
+#include "taskB.hpp"
 
-#include "taskB.cpp"
+// Task B
+NT_API int nt_list_algs(char* buf, size_t cap, size_t* need) {
+    try { return taskB::listAlgs(buf, cap, need); }
+    catch (...) { return 0; }
+}
 
+NT_API int nt_alg_flags(const char* alg) {
+    try { return taskB::algFlags(alg); }
+    catch (...) { return 0; }
+}
+
+NT_API nt_ctx* nt_ctx_new(const char* alg, size_t xofLen) {
+    try { return taskB::newContext(alg, xofLen); }
+    catch (...) { return nullptr; }
+}
+
+NT_API int nt_ctx_update(nt_ctx* ctx, const unsigned char* data, size_t len) {
+    try { return taskB::update(ctx, data, len); }
+    catch (...) { return 0; }
+}
+
+NT_API int nt_ctx_final(nt_ctx* ctx, unsigned char* out, size_t* outlen) {
+    try { return taskB::final(ctx, out, outlen); }
+    catch (...) { return 0; }
+}
+
+NT_API nt_ctx* nt_ctx_copy(const nt_ctx* ctx) {
+    try { return taskB::copy(ctx); }
+    catch (...) { return nullptr; }
+}
+
+NT_API size_t nt_ctx_size(const nt_ctx* ctx) {
+    try { return taskB::size(ctx); }
+    catch (...) { return 0; }
+}
+
+NT_API void nt_ctx_free(nt_ctx* ctx) {
+    taskB::freeContext(ctx);
+}
+
+// Task D
 NT_API int nt_pki_gen_key(const char* outDir) {
-    if (outDir == nullptr) 
-        return ST_USAGE;
-    try {
-        return taskD::cmdGenKey(outDir);
-    } 
-    catch (...) {
-        return ST_INTERNAL;
-    }
+    if (!outDir) return ST_USAGE;
+    try { return taskD::generateKey(outDir, console); }
+    catch (...) { return ST_INTERNAL; }
 }
 
 NT_API int nt_pki_gen_csr(const char* outDir, const char* domain) {
-    if (outDir == nullptr || domain == nullptr) 
-        return ST_USAGE;
-    try {
-        return taskD::cmdGenCsr(outDir, domain);
-    } 
-    catch (...) {
-        return ST_INTERNAL;
-    }
+    if (!outDir || !domain) return ST_USAGE;
+    try { return taskD::generateCsr(outDir, domain, console); }
+    catch (...) { return ST_INTERNAL; }
 }
 
 NT_API int nt_pki_verify_csr(const char* csrPemPath) {
-    if (csrPemPath == nullptr) 
-        return ST_USAGE;
-    try {
-        return taskD::cmdVerify(csrPemPath);
-    } 
-    catch (...) {
-        return ST_INTERNAL;
-    }
+    if (!csrPemPath) return ST_USAGE;
+    try { return taskD::verifyRequest(csrPemPath, console); }
+    catch (...) { return ST_INTERNAL; }
 }
 
-NT_API int nt_md5_collide(const char* tool, const char* prefix, const char* outDir,
-                           int* md5Equal, int* sha256Differs) {
-    if (outDir == nullptr) 
-        return ST_USAGE;
-    if (md5Equal != nullptr) 
-        *md5Equal = 0;
-    if (sha256Differs != nullptr) 
-        *sha256Differs = 0;
-    try {
-        const string t = (tool != nullptr && *tool != '\0') ? string(tool) : defaultFastcollTool();
-        const string p = (prefix != nullptr) ? string(prefix) : string();
-        const string out1 = string(outDir) + "/col1.bin";
-        const string out2 = string(outDir) + "/col2.bin";
+#endif
 
-        Bytes m1, m2, s1, s2;
-        const int rc = runMd5Collide(t, p, out1, out2, m1, m2, s1, s2);
-        if (rc == ST_OK || rc == ST_CRYPTO) {
-            if (md5Equal != nullptr) 
-                *md5Equal = (m1 == m2) ? 1 : 0;
-            if (sha256Differs != nullptr) 
-                *sha256Differs = (s1 != s2) ? 1 : 0;
-        }
-        return rc;
-    } 
-    catch (...) {
-        return ST_INTERNAL;
-    }
-}
-
-#endif  
-
-// =============================================================================================
-// EXE build: CLI front end for Tasks A, C and D 
-// =============================================================================================
+// ============================================================================
+// EXE - CLI
+// ============================================================================
 #if defined(NT_BUILD_EXE)
+#include "hasher.hpp"
+#include "taskA.hpp"
 
-#include <exception>
-#include <iostream>
-#include <map>
-#include <set>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <stdexcept>
-#include <string>
 
-using namespace std;
+using namespace hasher;
 
-struct Args {
-    string cmd;
-    map<string, string> kv;
+// ================= Arguments =================
+bool Args::has(const string& key) const {
+    return kv.count(key) > 0;
+}
 
-    bool has(const string& k) const { return kv.count(k) > 0; }
+string Args::get(const string& key, const string& fallback) const {
+    auto it = kv.find(key);
+    return it == kv.end() ? fallback : it->second;
+}
 
-    string get(const string& k, const string& d = "") const {
-        auto it = kv.find(k);
-        return it == kv.end() ? d : it->second;
-    }
-
-    string need(const string& k) const {
-        if (!has(k))
-            throw runtime_error("missing --" + k);
-        return kv.at(k);
-    }
-};
+string Args::need(const string& key) const {
+    if (!has(key)) throw runtime_error("missing --" + key);
+    return kv.at(key);
+}
 
 Args parseArgs(int argc, char** argv) {
     Args a;
@@ -254,45 +116,36 @@ Args parseArgs(int argc, char** argv) {
         if (t.rfind("--", 0) != 0)
             throw runtime_error("unexpected argument: " + t);
         const string k = t.substr(2);
-        if (i + 1 < argc && string(argv[i + 1]).rfind("--", 0) != 0) {
-            a.kv[k] = argv[++i];
-        } else {
-            a.kv[k] = "1";   // boolean flag, e.g. --twins
+        const bool allowed =
+            (a.cmd == "bench" && (k == "quick" || k == "runs" || k == "out")) ||
+            (k == "out-dir" && (a.cmd == "gen-key" || a.cmd == "gen-csr" || a.cmd == "pki-all")) ||
+            (k == "domain" && (a.cmd == "gen-csr" || a.cmd == "predict-cname" || a.cmd == "pki-all")) ||
+            (a.cmd == "verify-csr" && k == "csr") || (a.cmd == "predict-cname" && k == "der");
+        if (!allowed) throw runtime_error("unexpected option: " + t);
+        if (a.has(k)) throw runtime_error("duplicate argument: " + t);
+        if (a.cmd == "bench" && k == "quick") {
+            a.kv[k] = "1";
+            continue;
         }
+        if (i + 1 >= argc || string(argv[i + 1]).rfind("--", 0) == 0 || !*argv[i + 1])
+            throw runtime_error("missing value: " + t);
+        a.kv[k] = argv[++i];
     }
     return a;
 }
 
 void usage() {
     cerr <<
-R"(hash_digest_tool - SHA-2 / SHA-3 / SHAKE hashing, PKI (CSR + CNAME) and hash-function attacks
+R"(hash_digest_tool - SHA-2 / SHA-3 / SHAKE hashing, PKI (CSR + CNAME)
 
 Task A (hashing)
 hash_digest_tool                                      interactive menu
 hash_digest_tool ALG (-s TEXT | -f FILE | --bench | --avalanche) [-l OUTLEN] [--runs N]
+hash_digest_tool --algo ALG --in FILE [--stream] [--outlen N] [--out digest.bin]
 hash_digest_tool --kat vectors.json
 hash_digest_tool --version
 ALG: SHA224 SHA256 SHA384 SHA512 SHA512-256 SHA3-224 SHA3-256 SHA3-384 SHA3-512
-    SHAKE128 SHAKE256 (-l = output bytes, default 32)   legacy: MD5 SHA1
-
-Task C (attacks on hash constructions)
-hash_digest_tool birthday T                            collision on T-bit SHA-256 (8..48)
-hash_digest_tool yuval T [--name N] [--id ID] [--out DIR]   meaningful collision (Yuval's attack)
-hash_digest_tool sha256-selftest                        own SHA-256 vs OpenSSL, HMAC vector
-hash_digest_tool le-attack                              length-extension on four MAC schemes
-hash_digest_tool twins col1.bin col2.bin [--out DIR]    build two documents from a collision
-hash_digest_tool show doc.bin                           viewer that reads switch.txt next to doc
-hash_digest_tool pair-check f1 f2                       MD5 / SHA-1 / SHA-256 + differing bytes
-
-hash_digest_tool md5-collide --out-dir D [--prefix FILE] [--tool PATH] [--twins]
-                                                        REAL MD5 collision via HashClash's
-                                                        md5_fastcoll: writes D/col1.bin and
-                                                        D/col2.bin (identical MD5, different
-                                                        SHA-256) and verifies it in-process.
-                                                        --tool defaults to $NT_HASHCLASH_FASTCOLL
-                                                        or "md5_fastcoll" on PATH.
-                                                        --twins also feeds the pair into `twins`
-                                                        above (doc1.bin/doc2.bin/switch.txt).
+    SHAKE128 SHAKE256 (-l = output bytes, default 32)
 
 Task D (PKI: ECDSA P-384 key, CSR, predicted CNAME)
 hash_digest_tool gen-key       --out-dir D
@@ -302,110 +155,275 @@ hash_digest_tool predict-cname --der D/server.der --domain example.com
 hash_digest_tool pki-all       --out-dir D --domain example.com
 hash_digest_tool taskd-selftest
 
+hash_digest_tool bench [--runs N] [--out F.csv] [--quick]
+
 Exit codes: 0 ok, 1 usage/unknown command, 2 I/O, 3 malformed data, 4 crypto/verify failure, 5 internal
 )";
 }
 
-int cmdGenKey(const Args& a) {
-    return taskD::cmdGenKey(a.get("out-dir", "."));
+// ================= Task A output =================
+static int cmdHash(const string& alg, bool file, const string& input, size_t len, const string& output) {
+    Bytes out;
+    const int rc = taskA::hashInput(alg, file, input, len, output, out);
+    if (rc == ST_OK) cout << toHex(out) << '\n';
+    else if (rc == ST_IO && file && out.empty()) cerr << "Cannot hash file: " << input << '\n';
+    return rc;
 }
 
-int cmdGenCsr(const Args& a) {
-    return taskD::cmdGenCsr(a.get("out-dir", "."), a.need("domain"));
-}
-
-int cmdVerifyCsr(const Args& a) {
-    return taskD::cmdVerify(a.need("csr"));
-}
-
-int cmdPredictCname(const Args& a) {
-    return taskD::cmdPredictCname(a.need("der"), a.need("domain"));
-}
-
-int cmdPkiAll(const Args& a) {
-    return taskD::cmdAll(a.get("out-dir", "."), a.need("domain"));
-}
-
-// Real MD5 collision, driven by HashClash: generate, then prove it in-process (not just
-// trust fastcoll's exit code) by hashing both files with OpenSSL via hasher::digest.
-int cmdMd5Collide(const Args& a) {
-    const string outDir = a.get("out-dir", ".");
-    const string tool   = a.has("tool") ? a.get("tool") : defaultFastcollTool();
-    const string prefix = a.get("prefix", "");
-    const string out1   = outDir + "/col1.bin";
-    const string out2   = outDir + "/col2.bin";
-
-    cout << "Running HashClash fastcoll (" << tool << ") -> " << out1 << ", " << out2 << "\n";
-
-    Bytes m1, m2, s1, s2;
-    const int rc = runMd5Collide(tool, prefix, out1, out2, m1, m2, s1, s2);
-
-    if (rc == ST_INTERNAL) {
-        cerr << "ERROR: could not run '" << tool << "' (is HashClash built? pass "
-                "--tool /path/to/md5_fastcoll or set NT_HASHCLASH_FASTCOLL)\n";
-        return ST_INTERNAL;
-    }
-    if (rc == ST_IO) {
-        cerr << "ERROR: fastcoll did not leave two readable files at " << out1 << " / " << out2 << "\n";
-        return ST_IO;
-    }
-
-    cout << "col1.bin  MD5=" << toHex(m1) << "  SHA256=" << toHex(s1) << "\n";
-    cout << "col2.bin  MD5=" << toHex(m2) << "  SHA256=" << toHex(s2) << "\n";
-
-    if (rc == ST_CRYPTO) {
-        cerr << "ERROR: this is not a genuine MD5-only collision (MD5 equal: "
-                << (m1 == m2 ? "yes" : "no") << ", SHA-256 equal: " << (s1 == s2 ? "yes" : "no") << ")\n";
-        return ST_CRYPTO;
-    }
-
-    cout << "MD5 collision confirmed: col1.bin and col2.bin share one MD5 digest but have "
-            "different SHA-256 digests -- MD5 is broken as a collision-resistant hash.\n";
-
-    if (a.has("twins"))
-        return taskC::cmdTwins(out1, out2, outDir);
-
+static int cmdBench(const string& alg, size_t xofLen, size_t runs) {
+    Bytes out;
+    Stats s;
+    if (!taskA::benchmark(alg, xofLen, runs, s, out)) return ST_INTERNAL;
+    printf("%-11s %8.1f MiB/s (mean)  median %.1f  sd %.1f  ci95 %.1f  runs %zu  ",
+           alg.c_str(), s.mean, s.median, s.sd, s.ci95, runs);
+    cout << toHex(out) << endl;
     return ST_OK;
 }
 
+// A.4: flip one input bit, count the flipped output bits
+static int cmdAvalanche(const string& alg, size_t xofLen, const string& text) {
+    Bytes h1, h2;
+    size_t diff;
+    if (!taskA::avalanche(alg, xofLen, text, h1, h2, diff)) return ST_USAGE;
+    cout << alg << "(m)  = " << toHex(h1) << endl
+         << alg << "(m') = " << toHex(h2) << "   (1 input bit flipped)\n"
+         << "output bits changed: " << diff << " / " << h1.size() * 8 << "  (expected about "
+         << h1.size() * 4 << ")\n";
+    return ST_OK;
+}
+
+static int cmdKat(const string& path) {
+    size_t passed, failed;
+    const int rc = taskA::runKat(path, passed, failed, printTest);
+    if (rc == ST_IO) cerr << "ERROR: cannot open " << path << '\n';
+    else if (rc == ST_FORMAT) cerr << "ERROR: malformed JSON\n";
+    else cout << "---- KAT summary: " << passed << " passed, " << failed << " failed, "
+              << passed + failed << " total\n";
+    return rc;
+}
+
+static void printRow(const taskA::BenchRow& row) {
+    printf("%-15s %-11s %-12llu %9.2f +- %-7.2f      %10.2f             %zu\n",
+           row.operation.c_str(), row.algorithm.c_str(), static_cast<unsigned long long>(row.size),
+           row.throughput.mean, row.throughput.ci95, row.latency.mean, row.runs);
+    fflush(stdout);
+}
+
+static int cmdFileBench(size_t runs, bool quick, const string& output) {
+    cout << "operation       algorithm   size         MB/s(mean +- CI95)      latency us/op (mean)      runs\n";
+    string error;
+    const int rc = taskA::fileBenchmark(runs, quick, output, error, printRow);
+    if (!error.empty()) cerr << "ERROR: " << error << '\n';
+    if (rc == ST_OK && !output.empty()) cout << "CSV -> " << output << '\n';
+    return rc;
+}
+
+static string readLine(const string& prompt) {
+    cout << prompt;
+    string line;
+    if (!getline(cin, line))
+        exit(0);
+    cout << endl;
+    return line;
+}
+
+static int readNumber(const string& prompt, int low, int high) {
+    while (true) {
+        istringstream ss(readLine(prompt));
+        int n;
+        if (ss >> n && (ss >> ws).eof() && n >= low && n <= high)
+            return n;
+        cout << "Enter number between [" << low << ", " << high << "]!\n";
+    }
+}
+
+// pick an algorithm from the allowed list; xofLen asked only for SHAKE
+static bool chooseAlg(string& alg, size_t& xofLen) {
+    static const vector<string> algs = listAlgs();            // only once
+    int count = static_cast<int>(algs.size());
+    if (count == 0) {
+        cout << "No algorithm found!\n";
+        return false;
+    }
+    for (int i = 0; i < count; i++)
+        cout << i + 1 << ". " << algs[static_cast<size_t>(i)] << endl;
+
+    alg = algs[static_cast<size_t>(readNumber("Algorithm: ", 1, count) - 1)];
+    xofLen = isXof(alg) ? static_cast<size_t>(readNumber("Output length (bytes): ", 1, 1024)) : 0;
+    return true;
+}
+
+// ================= Interactive menu =================
+static void menuMessage() {
+    int type = readNumber("\n1. Text\n2. Hex\nInput type: ", 1, 2);
+    string message = readLine("Message: ");
+    Bytes data(message.begin(), message.end());
+    if (type == 2 && !hexToBytes(message, data)) {
+        cout << "Invalid hex!\n";
+        return;
+    }
+    string alg;
+    size_t xofLen;
+    if (!chooseAlg(alg, xofLen))
+        return;
+    Bytes out;
+    if (!taskA::digest(alg, data.data(), data.size(), xofLen, out))
+        cout << "Hashing failed!\n";
+    else
+        cout << alg << ": " << toHex(out) << endl;
+}
+
+static void menuFile() {
+    const string path = readLine("File path: ");
+    ifstream input(filesystem::u8path(path), ios::binary);
+    if (!input) {
+        cout << "Cannot open file!\n";
+        return;
+    }
+    string alg;
+    size_t xofLen;
+    if (!chooseAlg(alg, xofLen))
+        return;
+    Bytes out;
+    if (!taskA::digestStream(alg, input, xofLen, out))
+        cout << "Hashing failed!\n";
+    else
+        cout << alg << ": " << toHex(out) << endl;
+}
+
+static void menuBenchmark() {
+    string alg;
+    size_t xofLen;
+    if (chooseAlg(alg, xofLen))
+        cmdBench(alg, xofLen ? xofLen : 32, 5);
+}
+
+static void menuAvalanche() {
+    string alg;
+    size_t xofLen;
+    if (chooseAlg(alg, xofLen))
+        cmdAvalanche(alg, xofLen ? xofLen : 32, readLine("Message: "));
+}
+
+static void showMenu() {
+    cout << "\n================= SHA2, SHA3 ===================\n"
+         << "1. Hashing message (text | hex) \n"
+         << "2. Hashing file \n"
+         << "3. Benchmark (64 MiB) \n"
+         << "4. Avalanche (flip 1 input bit) \n"
+         << "0. Exit \n"
+         << "=================================================\n";
+}
+
+static int runMenu() {
+    cout << opensslVersion() << endl;
+    while (true) {
+        showMenu();
+        switch (readNumber("Mode: ", 0, 4)) {
+            case 1: menuMessage(); break;
+            case 2: menuFile(); break;
+            case 3: menuBenchmark(); break;
+            case 4: menuAvalanche(); break;
+            case 0: return ST_OK;
+        }
+    }
+}
+
+// ================= Command line =================
+static int runHash(int argc, char** argv) {
+    const string first = argv[1];
+    if (first == "--version" && argc == 2) {
+        cout << opensslVersion() << '\n';
+        return ST_OK;
+    }
+    if (first == "--kat" && argc == 3) return cmdKat(argv[2]);
+
+    int i = first == "--algo" ? 2 : 1;
+    if (i >= argc) return ST_USAGE;
+    string alg = argv[i++];
+    for (char& c : alg) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+    if (!isAllowed(alg) || isLegacy(alg)) {
+        cerr << "Unknown algorithm: " << alg << '\n';
+        return ST_USAGE;
+    }
+
+    const char *text = nullptr, *file = nullptr, *out = nullptr, *len = nullptr, *runs = nullptr;
+    bool bench = false, avalanche = false, stream = false;
+    for (; i < argc; ++i) {
+        const string flag = argv[i];
+        if (flag == "--bench" && !bench) bench = true;
+        else if (flag == "--avalanche" && !avalanche) avalanche = true;
+        else if (flag == "--stream" && !stream) stream = true;
+        else if (++i >= argc || (flag != "-s" && string(argv[i]).rfind("--", 0) == 0))
+            return ST_USAGE;
+        else if (flag == "-s" && !text) text = argv[i];
+        else if ((flag == "--in" || flag == "-f") && !file) file = argv[i];
+        else if ((flag == "--outlen" || flag == "-l") && !len) len = argv[i];
+        else if (flag == "--runs" && !runs) runs = argv[i];
+        else if (flag == "--out" && !out) out = argv[i];
+        else return ST_USAGE;
+    }
+    size_t n = 32, count = 5;
+    if (len && (!isXof(alg) || !toSize(len, n) || !n || n > MAX_XOF)) return ST_USAGE;
+    if (runs && (!bench || !toSize(runs, count) || !count || count > 1000)) return ST_USAGE;
+    if ((stream && !file) || (file && !*file) || (out && !*out)) return ST_USAGE;
+    if (bench && !avalanche && !file && !text && !out) return cmdBench(alg, n, count);
+    if (avalanche && !bench && !file && !out) return cmdAvalanche(alg, n, text ? text : "abc");
+    if (bench || avalanche || bool(file) == bool(text)) return ST_USAGE;
+    return cmdHash(alg, file != nullptr, file ? file : text, n, out ? out : "");
+}
+
+static int runPki(const Args& a) {
+    const string dir = a.get("out-dir", ".");
+    if (a.cmd == "gen-key") return taskD::generateKey(dir, console);
+    if (a.cmd == "gen-csr") return taskD::generateCsr(dir, a.need("domain"), console);
+    if (a.cmd == "verify-csr") return taskD::verifyRequest(a.need("csr"), console);
+
+    string name, value;
+    int rc;
+    if (a.cmd == "predict-cname")
+        rc = taskD::getCname(a.need("der"), a.need("domain"), name, value, console);
+    else
+        rc = taskD::generateAll(dir, a.need("domain"), name, value, console);
+    if (rc == ST_OK) {
+        cout << "Name : " << name << "\n"
+             << "Value: " << value << "\n"
+             << "(ZeroSSL may insert one extra, order-specific label before sectigo.com)\n";
+    }
+    return rc;
+}
 
 int main(int argc, char** argv) {
     try {
-        if (argc >= 2) {
-            const string first = argv[1];
+        if (argc < 2) return runMenu();
+        const string cmd = argv[1];
+        if (cmd == "help" || cmd == "--help") {
+            usage();
+            return ST_OK;
+        }
+        if (cmd == "taskd-selftest") return taskD::runSelfTest();
 
-            if (first == "help" || first == "--help") {
-                usage();
-                return ST_OK;
+        if (cmd == "bench" || cmd == "gen-key" || cmd == "gen-csr" ||
+            cmd == "verify-csr" || cmd == "predict-cname" || cmd == "pki-all") {
+            const Args a = parseArgs(argc, argv);
+            if (cmd == "bench") {
+                size_t runs;
+                if (!toSize(a.get("runs", "30").c_str(), runs) || runs < 2 || runs > 1000) {
+                    cerr << "ERROR: --runs must be 2..1000\n";
+                    return ST_USAGE;
+                }
+                return cmdFileBench(runs, a.has("quick"), a.get("out"));
             }
-
-            // ---------- Task D (PKI) + md5-collide: parsed with --key [value] ----------
-            static const set<string> EXTRA = {"gen-key",   "gen-csr",       "verify-csr",
-                                               "predict-cname", "pki-all",  "taskd-selftest",
-                                               "md5-collide"};
-            if (EXTRA.count(first)) {
-                if (first == "taskd-selftest")
-                    return taskD::runSelfTest();
-                const Args a = parseArgs(argc, argv);
-                if (first == "gen-key") return cmdGenKey(a);
-                if (first == "gen-csr") return cmdGenCsr(a);
-                if (first == "verify-csr") return cmdVerifyCsr(a);
-                if (first == "predict-cname") return cmdPredictCname(a);
-                if (first == "md5-collide") return cmdMd5Collide(a);
-                return cmdPkiAll(a);   // pki-all
-            }
-
-            // ---------- Task C: attacks on hash constructions ----------
-            const int rc = taskC::run(argc, argv);
-            if (rc != -1)
-                return rc;
+            return runPki(a);
         }
 
-        return taskA::run(argc, argv);
+        int rc = runHash(argc, argv);
+        if (rc == ST_USAGE) cerr << "See hash_digest_tool --help for supported arguments.\n";
+        return rc;
     } catch (const exception& e) {
-        cerr << "ERROR: invalid input (" << e.what() << ")\n";   // fail closed
+        cerr << "ERROR: " << e.what() << '\n';
         return ST_USAGE;
     }
 }
 
-#endif 
+#endif

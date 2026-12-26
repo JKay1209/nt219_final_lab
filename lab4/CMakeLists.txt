@@ -20,7 +20,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 #   <build>/lib/             : ecc_core (.dll/.so + .lib/.a import library)
 # $<1:...> prevents Visual Studio from appending /Release or /Debug.
 # =============================================================================
-set(NT_LIB_DIR "$<1:${CMAKE_BINARY_DIR}/lib>")
+set(NT_LIB_DIR "${CMAKE_BINARY_DIR}/lib")
 
 # =============================================================================
 # Platform & Compiler Detection

@@ -1,6 +1,6 @@
 
 #!/usr/bin/env bash
-# Benchmark Lab 3 - RSA Modes.
+# Benchmark Lab 5 - Hash Modes.
 #
 # Usage:
 #   bash scripts/ubuntu/benmark.sh
@@ -9,13 +9,13 @@
 #
 # Arguments:
 #   $1 = Number of benchmark runs (default: 30)
-#   --quick = Shorter warm-up and operation budget
+#   --quick = Use only the 1 MiB input
 
 set -Eeuo pipefail
 
 LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BUILD_DIR="$LAB_DIR/build/ubuntu_gcc"
-EXE="$BUILD_DIR/rsa_tool"
+EXE="$BUILD_DIR/hash_digest_tool"
 
 RUNS=30
 QUICK=0
@@ -35,8 +35,8 @@ for arg in "$@"; do
 done
 
 if [[ ! -x "$EXE" ]]; then
-    echo "[ERROR] rsa_tool not found."
-    echo "Please build Lab 3 first:"
+    echo "[ERROR] hash_digest_tool not found."
+    echo "Please build Lab 5 first:"
     echo "bash scripts/ubuntu/build_ubuntu.sh"
     exit 1
 fi
@@ -44,10 +44,10 @@ fi
 OUTPUT_DIR="$LAB_DIR/outputs/ubuntu/benmark"
 mkdir -p "$OUTPUT_DIR"
 
-CSV="$OUTPUT_DIR/bench_lab3_ubuntu.csv"
+CSV="$OUTPUT_DIR/bench_lab5_ubuntu.csv"
 
 echo "======================================================"
-echo " Lab 3 - RSA Benchmark"
+echo " Lab 5 - Hash Benchmark"
 echo " Runs       : $RUNS"
 echo " Quick      : $QUICK"
 echo " Output     : $CSV"

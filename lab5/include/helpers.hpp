@@ -9,14 +9,14 @@ using namespace std;
 
 using Bytes = vector<unsigned char>;
 
-// exit codes 
-enum Status { 
-    ST_OK = 0, 
-    ST_USAGE = 1, 
-    ST_IO = 2, 
-    ST_FORMAT = 3, 
-    ST_CRYPTO = 4, 
-    ST_INTERNAL = 5 
+// exit codes
+enum Status {
+    ST_OK = 0,
+    ST_USAGE = 1,
+    ST_IO = 2,
+    ST_FORMAT = 3,
+    ST_CRYPTO = 4,
+    ST_INTERNAL = 5
 };
 
 // ---------- Big-endian integers ----------
@@ -35,12 +35,19 @@ bool toSize(const char* s, size_t& v);                   // strict non-negative 
 bool ctEqual(const Bytes& a, const Bytes& b);            // constant-time for equal lengths
 
 // ---------- Statistics  ----------
-typedef struct Stats { double mean, median, sd, ci95; } Stats;
+struct Stats { double mean, median, sd, ci95; };
 Stats stats(vector<double> x);
 
-// ---------- Print ----------
-void printTest(const string& name, bool ok);
+void removeFile(const string& p);
+struct TempDirectory {
+    string path;
+    TempDirectory();
+    ~TempDirectory();
+    TempDirectory(const TempDirectory&) = delete;
+    TempDirectory& operator=(const TempDirectory&) = delete;
+};
 
-// ---------- Interactive input ----------
-string readLine(const string& prompt);
-int readNumber(const string& prompt, int low, int high);
+bool writeBinFile(const string& path, const Bytes& data);
+bool readBinFile(const string& path, Bytes& out);
+
+void printTest(const string& name, bool ok);

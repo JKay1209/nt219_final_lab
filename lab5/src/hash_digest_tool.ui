@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>DigestWindow</class>
+ <widget class="QMainWindow" name="DigestWindow">
+  <property name="windowTitle"><string>Lab 05 • Hash Digest Tool</string></property>
+  <property name="geometry"><rect><x>0</x><y>0</y><width>780</width><height>690</height></rect></property>
+  <property name="styleSheet"><string notr="true">
+QWidget { color: #1c3249; font: 14px "Segoe UI"; }
+QWidget#central { background: #f0f5fa; }
+QLabel#keyTitle, QLabel#csrTitle, QLabel#verifyTitle { font-weight: bold; }
+QLabel#heading { font-size: 25px; font-weight: bold; }
+QLabel#engine, QLabel#keyHint, QLabel#csrHint, QLabel#count { color: #51667a; font-size: 13px; }
+QTabWidget::pane { background: white; border: 1px solid #d2dfea; border-radius: 8px; }
+QTabBar::tab { padding: 9px 18px; color: #576b80; }
+QTabBar::tab:selected { color: #006c65; border-bottom: 3px solid #008579; font-weight: bold; }
+QPlainTextEdit, QLineEdit, QComboBox, QSpinBox { background: white; border: 1px solid #b8cbdc; border-radius: 5px; padding: 7px; selection-background-color: #067c73; }
+QPlainTextEdit:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: #008579; }
+QPlainTextEdit#report { font: 14px "Consolas"; background: #f6fafc; }
+QPlainTextEdit#result { font: 15px "Consolas"; background: #f3f9f9; color: #095c56; }
+QPushButton { background: #e4eef6; border-radius: 5px; padding: 9px 16px; font-weight: bold; }
+QPushButton:hover { background: #d1e2ef; }
+QPushButton#calculate, QPushButton#runCheck, QPushButton#makeCsr { background: #00776e; color: white; }
+QPushButton#calculate:hover, QPushButton#runCheck:hover, QPushButton#makeCsr:hover { background: #005e58; }
+QPushButton:disabled, QSpinBox:disabled { color: #8497aa; background: #eaf0f6; }
+  </string></property>
+  <widget class="QWidget" name="central">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <property name="leftMargin"><number>22</number></property>
+    <property name="rightMargin"><number>22</number></property>
+    <property name="topMargin"><number>18</number></property>
+    <property name="spacing"><number>12</number></property>
+    <item><layout class="QHBoxLayout" name="header">
+     <item><widget class="QLabel" name="heading"><property name="text"><string>Hash Digest Tool</string></property></widget></item>
+     <item><widget class="QLabel" name="engine"><property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item>
+    </layout></item>
+    <item><widget class="QTabWidget" name="tabs">
+     <widget class="QWidget" name="hashPage">
+      <attribute name="title"><string>Tính mã băm</string></attribute>
+      <layout class="QVBoxLayout" name="hashLayout" stretch="0,0,0,3,0,2,0,0">
+       <property name="spacing"><number>12</number></property>
+       <item><layout class="QHBoxLayout" name="settings" stretch="0,2,0,1">
+        <item><widget class="QLabel" name="algorithmLabel"><property name="text"><string>Thuật toán</string></property></widget></item>
+        <item><widget class="QComboBox" name="algorithm"/></item>
+        <item><widget class="QLabel" name="lengthLabel"><property name="text"><string>Độ dài SHAKE</string></property></widget></item>
+        <item><widget class="QSpinBox" name="length">
+         <property name="suffix"><string> byte</string></property>
+         <property name="minimum"><number>1</number></property>
+         <property name="maximum"><number>1048576</number></property>
+         <property name="value"><number>32</number></property>
+        </widget></item>
+       </layout></item>
+       <item><layout class="QHBoxLayout" name="inputRow" stretch="0,1,0,0">
+        <item><widget class="QComboBox" name="mode">
+         <item><property name="text"><string>Văn bản UTF-8</string></property></item>
+         <item><property name="text"><string>Hex</string></property></item>
+         <item><property name="text"><string>Tệp</string></property></item>
+        </widget></item>
+        <item><widget class="QLabel" name="count"/></item>
+        <item><widget class="QPushButton" name="resetInput"><property name="text"><string>Xóa</string></property></widget></item>
+        <item><widget class="QPushButton" name="calculate"><property name="text"><string>Tính mã băm</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QWidget" name="fileRow" native="true">
+        <layout class="QHBoxLayout" name="fileLayout">
+         <item><widget class="QLineEdit" name="filePath"><property name="placeholderText"><string>Đường dẫn tệp cần băm</string></property></widget></item>
+         <item><widget class="QPushButton" name="browse"><property name="text"><string>Chọn tệp…</string></property></widget></item>
+        </layout>
+       </widget></item>
+       <item><widget class="QPlainTextEdit" name="message"/></item>
+       <item><layout class="QHBoxLayout" name="resultRow" stretch="1,0,0">
+        <item><widget class="QLabel" name="resultLabel"><property name="text"><string>Mã băm · Hex</string></property></widget></item>
+        <item><widget class="QPushButton" name="saveResult"><property name="text"><string>Lưu .bin…</string></property></widget></item>
+        <item><widget class="QPushButton" name="copyResult"><property name="text"><string>Sao chép</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QPlainTextEdit" name="result"><property name="readOnly"><bool>true</bool></property></widget></item>
+       <item><widget class="QLineEdit" name="expected"><property name="placeholderText"><string>Dán mã băm hex để đối chiếu (tùy chọn)</string></property></widget></item>
+       <item><widget class="QLabel" name="status"><property name="wordWrap"><bool>true</bool></property></widget></item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="testPage">
+      <attribute name="title"><string>Kiểm thử và tốc độ</string></attribute>
+      <layout class="QVBoxLayout" name="testLayout">
+       <property name="spacing"><number>12</number></property>
+       <item><widget class="QLabel" name="testHint">
+        <property name="wordWrap"><bool>true</bool></property>
+        <property name="text"><string>Đối chiếu SHA-2, SHA-3 và SHAKE trên 4 mẫu dữ liệu. Đo tốc độ SHA-256 với 100.000 thông điệp độc lập, mỗi thông điệp dài 64 byte.</string></property>
+       </widget></item>
+       <item><layout class="QHBoxLayout" name="testActions">
+        <item><widget class="QPushButton" name="runCheck"><property name="text"><string>Kiểm thử với hashlib</string></property></widget></item>
+        <item><widget class="QPushButton" name="runBench"><property name="text"><string>Đo tốc độ</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QPlainTextEdit" name="report">
+        <property name="readOnly"><bool>true</bool></property>
+        <property name="placeholderText"><string>Kết quả kiểm thử và đo tốc độ sẽ hiện ở đây.</string></property>
+       </widget></item>
+       <item><widget class="QLabel" name="testStatus"/></item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="pkiPage">
+      <attribute name="title"><string>Khóa và CSR</string></attribute>
+      <layout class="QVBoxLayout" name="pkiLayout">
+       <property name="spacing"><number>14</number></property>
+       <item><widget class="QLabel" name="keyTitle"><property name="text"><string>1   Khóa riêng ECDSA P-384</string></property></widget></item>
+       <item><layout class="QHBoxLayout" name="folderRow">
+        <item><widget class="QLineEdit" name="folder"><property name="placeholderText"><string>Thư mục chứa khóa và CSR</string></property></widget></item>
+        <item><widget class="QPushButton" name="browseFolder"><property name="text"><string>Chọn thư mục…</string></property></widget></item>
+        <item><widget class="QPushButton" name="makeKey"><property name="text"><string>Tạo khóa</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QLabel" name="keyHint"><property name="text"><string>server-ecdsa384.key không có mật khẩu. Chọn thư mục riêng và giữ bí mật tệp này.</string></property><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><widget class="QLabel" name="csrTitle"><property name="text"><string>2   Yêu cầu cấp chứng chỉ</string></property></widget></item>
+       <item><layout class="QHBoxLayout" name="domainRow">
+        <item><widget class="QLineEdit" name="domain"><property name="placeholderText"><string>Tên miền, ví dụ lab.example.com</string></property></widget></item>
+        <item><widget class="QPushButton" name="makeCsr"><property name="text"><string>Tạo CSR</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QLabel" name="csrHint"><property name="text"><string>Dùng khóa trong thư mục trên để tạo server.csr (PEM) và server.der (DER).</string></property></widget></item>
+       <item><widget class="QLabel" name="verifyTitle"><property name="text"><string>3   Xác minh chữ ký của CSR</string></property></widget></item>
+       <item><layout class="QHBoxLayout" name="verifyRow">
+        <item><widget class="QLineEdit" name="csrPath"><property name="placeholderText"><string>Đường dẫn CSR định dạng PEM</string></property></widget></item>
+        <item><widget class="QPushButton" name="browseCsr"><property name="text"><string>Chọn CSR…</string></property></widget></item>
+        <item><widget class="QPushButton" name="verify"><property name="text"><string>Xác minh</string></property></widget></item>
+       </layout></item>
+       <item><widget class="QLabel" name="pkiStatus"><property name="wordWrap"><bool>true</bool></property></widget></item>
+       <item><spacer name="space"><property name="orientation"><enum>Qt::Vertical</enum></property><property name="sizeHint" stdset="0"><size><width>1</width><height>40</height></size></property></spacer></item>
+      </layout>
+     </widget>
+    </widget></item>
+   </layout>
+  </widget>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

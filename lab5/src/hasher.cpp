@@ -4,7 +4,6 @@
 #include <openssl/err.h>
 #include <openssl/evp.h>
 
-#include <fstream>
 #include <set>
 
 using namespace std;
@@ -79,7 +78,7 @@ namespace hasher {
             ERR_clear_error();
             return false;
         }
-        p->xof = EVP_MD_xof(p->md.get()) != 0;
+        p->xof = (EVP_MD_get_flags(p->md.get()) & EVP_MD_FLAG_XOF) != 0;
         if (p->xof && (xofLen < 1 || xofLen > MAX_XOF)) 
             return false;
         p->xlen = xofLen;
@@ -157,38 +156,6 @@ namespace hasher {
             return 0;
         int n = EVP_MD_get_block_size(p_->md.get());              // 64/128 for SHA-2, the rate for SHA-3
         return n > 0 ? static_cast<size_t>(n) : 0;
-    }
-
-    // ================= one-call helpers =================
-    bool digest(const string& alg, const unsigned char* m, size_t n, size_t xofLen, Bytes& out) {
-        out.clear();
-        if (!m && n) 
-            return false;
-        Hasher h;
-        return h.init(alg, xofLen) && h.update(m, n) && h.final(out);
-    }
-
-    bool digest(const string& alg, const Bytes& m, Bytes& out) {
-        if (isXof(alg)) { 
-            out.clear(); 
-            return false; 
-        }           
-        return digest(alg, m.data(), m.size(), 0, out);
-    }
-
-    bool digestStream(const string& alg, istream& in, size_t xofLen, Bytes& out) {
-        out.clear();
-        Hasher h;
-        char buf[1 << 16];
-        bool ok = h.init(alg, xofLen);
-        while (ok && (in.read(buf, sizeof buf) || in.gcount() > 0))
-            ok = h.update(buf, static_cast<size_t>(in.gcount()));
-        return ok && !in.bad() && h.final(out);
-    }
-
-    bool digestFile(const string& alg, const string& path, size_t xofLen, Bytes& out) {
-        ifstream f(path, ios::binary);
-        return f && digestStream(alg, f, xofLen, out);
     }
 
     bool digestBits(const string& alg, const unsigned char* m, size_t n, size_t bits, uint64_t& v) {

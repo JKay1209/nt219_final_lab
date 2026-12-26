@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>
+#include <iosfwd>
 #include <string>
 
 #include "helpers.hpp"
@@ -7,32 +9,39 @@
 using namespace std;
 
 namespace taskD {
+    bool fileExists(const string& path);
+    bool readFile(const string& path, Bytes& out);
+
+    // Callers supply the destination for diagnostics.
+    struct Output {
+        ostream& info;
+        ostream& error;
+        FILE* opensslErrors;
+    };
+
     // ================= Cac buoc chinh =================
     // D3: sinh khoa EC P-384 (named curve), ghi PEM vao keyPath.
-    bool genKeyFile(const string& keyPath);
+    bool genKeyFile(const string& keyPath, Output log);
 
     // D3: dung keyPath de dung CSR voi CN = domain, SAN = DNS:domain, ky SHA-384.
     // Ghi ca PEM (noi dung dan vao ZeroSSL) va DER (dung de tinh hash cho CNAME).
     bool buildCsr(const string& keyPath, const string& domain,
-                  const string& csrPemPath, const string& csrDerPath);
+                  const string& csrPemPath, const string& csrDerPath, Output log);
 
     // D3 kiem tra: xac minh chu ky tu ky cua CSR, in thuat toan / duong cong / SAN.
-    bool verifyCsr(const string& csrPemPath);
+    bool verifyCsr(const string& csrPemPath, Output log);
 
     // D4: du doan ban ghi CNAME ma ZeroSSL/Sectigo yeu cau, tu DER cua CSR:
     //   name  = "_" + MD5(der) + "." + domain
     //   value = SHA256(der)[0:32] + "." + SHA256(der)[32:64] + ".sectigo.com"
-    bool predictCname(const string& csrDerPath, const string& domain, string& name, string& value);
+    bool predictCname(const string& csrDerPath, const string& domain, string& name, string& value, Output log);
 
-    // ================== Lenh (tra ve exit code) ==============
-    // outDir/server-ecdsa384.key
-    int cmdGenKey(const string& outDir);
-    // outDir/server.csr (PEM) + outDir/server.der
-    int cmdGenCsr(const string& outDir, const string& domain);
-    int cmdVerify(const string& csrPemPath);
-    int cmdPredictCname(const string& csrDerPath, const string& domain);
-    // lam tron goi: genKey -> genCsr -> verify -> predictCname
-    int cmdAll(const string& outDir, const string& domain);
+    int generateKey(const string& outDir, Output log);
+    int generateCsr(const string& outDir, const string& domain, Output log);
+    int verifyRequest(const string& csrPemPath, Output log);
+
+    int getCname(const string& csrDerPath, const string& domain, string& name, string& value, Output log);
+    int generateAll(const string& outDir, const string& domain, string& name, string& value, Output log);
 
     int runSelfTest();   // D-T1..D-T4
 }

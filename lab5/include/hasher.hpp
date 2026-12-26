@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "helpers.hpp"
+#include "taskA.hpp"
 
 using namespace std;
 
@@ -47,11 +47,9 @@ namespace hasher {
         unique_ptr<Impl> p_;
     };
 
-    // ================= one-call helpers (fixed digests ignore xofLen) =================
-    bool digest(const string& alg, const unsigned char* m, size_t n, size_t xofLen, Bytes& out);
-    bool digest(const string& alg, const Bytes& m, Bytes& out);                   // fixed-length digest of a buffer
-    bool digestStream(const string& alg, istream& in, size_t xofLen, Bytes& out); // 64 KiB chunks
-    bool digestFile(const string& alg, const string& path, size_t xofLen, Bytes& out);
+    using taskA::digest;
+    using taskA::digestFile;
+    using taskA::digestStream;
 
     // first `bits` (1..64) bits of the digest as an integer (Task C: truncated SHA-256)
     bool digestBits(const string& alg, const unsigned char* m, size_t n, size_t bits, uint64_t& v);

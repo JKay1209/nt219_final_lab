@@ -1,12 +1,12 @@
 
 #!/usr/bin/env bash
-# build_linux.sh - Build + test Lab 3 (RSA) on Linux/Kaggle.
+# build_ubuntu.sh - Build + test Lab 5 (Hash) on Linux/Kaggle.
 #
 # Usage:
-#   bash scripts/ubuntu/build_linux.sh gcc
-#   bash scripts/ubuntu/build_linux.sh clang
-#   bash scripts/ubuntu/build_linux.sh gcc --clean
-#   bash scripts/ubuntu/build_linux.sh clang --install-deps
+#   bash scripts/ubuntu/build_ubuntu.sh gcc
+#   bash scripts/ubuntu/build_ubuntu.sh clang
+#   bash scripts/ubuntu/build_ubuntu.sh gcc --clean
+#   bash scripts/ubuntu/build_ubuntu.sh clang --install-deps
 #
 # Compilers:
 #   gcc   - GCC (default)
@@ -18,7 +18,7 @@
 
 set -Eeuo pipefail
 
-# Resolve Lab 3 directory
+# Resolve Lab 5 directory
 LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$LAB_DIR"
 
@@ -108,7 +108,7 @@ fi
 
 echo
 echo "================================================================================"
-echo "Building Lab 3 - RSA / OAEP / Hybrid / KEM"
+echo "Building Lab 5 - Hash and PKI"
 echo "Compiler     : $COMPILER ($CXX)"
 echo "Build dir    : $BUILD_DIR"
 echo "OpenSSL root : $OPENSSL_ROOT_DIR"
@@ -122,7 +122,7 @@ cmake -S . -B "$BUILD_DIR" \
     -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_CXX_COMPILER="$CXX" \
-    -DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR"
+    -DOPENSSL_ROOT_DIR="$OPENSSL_ROOT_DIR" -DBUILD_DLL=ON -DBUILD_TESTS=ON
 
 # 2. Build
 echo
@@ -143,7 +143,7 @@ echo "== 3/4 Test =="
 echo
 echo "== 4/4 Check executable =="
 
-EXE="$BUILD_DIR/rsa_tool"
+EXE="$BUILD_DIR/hash_digest_tool"
 
 if [[ ! -x "$EXE" ]]; then
     echo "[ERROR] Executable not found: $EXE"
@@ -154,6 +154,6 @@ fi
 
 echo
 echo "================================================================================"
-echo "SUCCESS! Lab 3 built successfully."
+echo "SUCCESS! Lab 5 built successfully."
 echo "Binary       : $LAB_DIR/$EXE"
 echo "================================================================================"

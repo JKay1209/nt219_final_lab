@@ -20,16 +20,16 @@ $BenchDir   = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "outputs\window
 $FinalCsv   = [System.IO.Path]::GetFullPath((Join-Path $BenchDir "bench_lab5_window_${Compiler}.csv"))
 
 if ($Compiler -eq "msvc") {
-    $ExePath = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\Release\aes_tool.exe"))
+    $ExePath = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\Release\hash_digest_tool.exe"))
 }
 else {
-    $ExePath    = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\aes_tool.exe"))
+    $ExePath    = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot "build\window_${Compiler}\hash_digest_tool.exe"))
 }
 
 # =====================================================================
 
-if ($Runs -le 0) {
-    throw "Gia tri -Runs phai lon hon 0 (hien tai: $Runs)"
+if ($Runs -lt 2) {
+    throw "Gia tri -Runs phai it nhat la 2 (hien tai: $Runs)"
 }
 
 New-Item -ItemType Directory -Force -Path $BenchDir | Out-Null
@@ -48,8 +48,7 @@ Write-Host "======================================================="
 
 # 1. Kiem tra binary (in full path de de doi chieu)
 if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
-    $checkedFull = ($CandidateExes | ForEach-Object { [System.IO.Path]::GetFullPath($_) }) -join "; "
-    throw "Khong tim thay hash_digest_tool.exe. Hay build Lab 5 truoc (Da kiem tra: $checkedFull)"
+    throw "Khong tim thay $ExePath. Hay build Lab 5 truoc."
 }
 
 # 2. Chay benchmark
