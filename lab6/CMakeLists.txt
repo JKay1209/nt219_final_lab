@@ -15,14 +15,6 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # =============================================================================
-# Output directories
-#   <build>/ec_tool(.exe)   : executables (unchanged)
-#   <build>/lib/             : lab6_core (.dll/.so + .lib/.a import library)
-# $<1:...> prevents Visual Studio from appending /Release or /Debug.
-# =============================================================================
-set(NT_LIB_DIR "$<1:${CMAKE_BINARY_DIR}/lib>")
-
-# =============================================================================
 # Platform & Compiler Detection
 # =============================================================================
 if(WIN32)
@@ -45,35 +37,19 @@ message(STATUS "Platform: ${PLATFORM_NAME}, Compiler: ${COMPILER_NAME}")
 # Find Dependencies
 # =============================================================================
 
-# OpenSSL is built separately per compiler: <base>/{msvc,clang,gcc}
-# -DOPENSSL_ROOT_DIR=... (from the build script) takes priority; otherwise use
-# the default folder of the compiler currently in use.
-if(NOT OPENSSL_ROOT_DIR)
-    if(WIN32)
-        set(_ossl_base "D:/UIT/NT219_MMH/libs/openssl-4.0.2")
-    else()
-        set(_ossl_base "$ENV{HOME}/NT219/libs/openssl")
+# Prefer the MinGW distribution with explicit EC groups and ML-DSA.
+# An explicit -DOPENSSL_ROOT_DIR always takes precedence.
+if(NOT OPENSSL_ROOT_DIR AND MINGW)
+    get_filename_component(compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    get_filename_component(prefix "${compiler_bin}" DIRECTORY)
+    if(EXISTS "${prefix}/include/openssl/evp.h")
+        set(OPENSSL_ROOT_DIR "${prefix}")
     endif()
-
-    if(MSVC)
-        set(_ossl_dir "${_ossl_base}/msvc")
-    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        set(_ossl_dir "${_ossl_base}/clang")
-    else()
-        set(_ossl_dir "${_ossl_base}/gcc")
-    endif()
-
-    set(OPENSSL_ROOT_DIR "${_ossl_dir}" CACHE PATH "OpenSSL root dir (per compiler)")
 endif()
-
-if(NOT IS_DIRECTORY "${OPENSSL_ROOT_DIR}")
-    message(FATAL_ERROR "OpenSSL (${COMPILER_NAME}) not found at: ${OPENSSL_ROOT_DIR}\n"
-                        "Pass -DOPENSSL_ROOT_DIR=<path to the ${COMPILER_NAME} build>")
+if(NOT OPENSSL_ROOT_DIR AND WIN32)
+    set(OPENSSL_ROOT_DIR "D:/UIT/NT219_MMH/libs/openssl-4.0.2/${COMPILER_NAME}")
 endif()
-message(STATUS "OpenSSL root (${COMPILER_NAME}): ${OPENSSL_ROOT_DIR}")
-
-find_package(OpenSSL REQUIRED)
-find_package(Threads REQUIRED)
+find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto)
 
 # =============================================================================
 # Compiler Warning Flags
@@ -109,11 +85,55 @@ function(nt_target src exe lib)
 endfunction()
 
 nt_target(sig.cpp   ossl_sig      nt_sig)    # Task A: OpenSSL EVP (Version I)
-nt_target(rsa.cpp   rsa_scratch   nt_rsa)    # Task B, E2, E3
+nt_target(rsa.cpp   rsa_scratch   nt_rsa)    # Task B: RSA signatures
 nt_target(ecdsa.cpp ecdsa_scratch nt_ecdsa)  # Task C, E1
 nt_target(mldsa.cpp mldsa_scratch nt_mldsa)  # Task D, E4
+
+# Interactive application, separate from the reference CLI.
+add_executable(signature_tool src/signature_tool.cpp)
+target_compile_definitions(signature_tool PRIVATE NT_BUILD_EXE)
+target_link_libraries(signature_tool PRIVATE nt_sig OpenSSL::Crypto)
+set_target_properties(signature_tool PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 add_executable(numdemo src/numdemo.cpp)
 target_compile_definitions(numdemo PRIVATE NT_BUILD_EXE)
 target_link_libraries(numdemo PRIVATE OpenSSL::Crypto)
 set_target_properties(numdemo PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+add_custom_target(taskA DEPENDS ossl_sig nt_sig numdemo signature_tool)
+add_custom_target(taskB DEPENDS rsa_scratch nt_rsa ossl_sig nt_sig)
+
+if(WIN32)
+    get_filename_component(compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    file(GLOB runtime_dlls "${OPENSSL_ROOT_DIR}/bin/libcrypto-*.dll")
+    if(MINGW)
+        file(GLOB mingw_dlls "${compiler_bin}/libgcc_s_*-1.dll"
+             "${compiler_bin}/libstdc++-6.dll" "${compiler_bin}/libwinpthread-1.dll")
+        list(APPEND runtime_dlls ${mingw_dlls})
+    endif()
+    foreach(target ossl_sig nt_sig numdemo signature_tool rsa_scratch nt_rsa)
+        if(TARGET ${target} AND runtime_dlls)
+            add_custom_command(TARGET ${target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        ${runtime_dlls} "$<TARGET_FILE_DIR:${target}>" VERBATIM)
+        endif()
+    endforeach()
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_test(NAME taskA_numdemo COMMAND numdemo)
+    add_test(NAME taskB_selftest COMMAND rsa_scratch selftest)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME taskB_interop COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/taskB.py"
+            "$<TARGET_FILE:rsa_scratch>" "$<TARGET_FILE:nt_rsa>"
+            "$<TARGET_FILE:ossl_sig>" "$<TARGET_FILE:nt_sig>")
+        add_test(NAME taskA_signatures COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/taskA.py" "$<TARGET_FILE:ossl_sig>" "$<TARGET_FILE:nt_sig>")
+        add_test(NAME signature_tool_menu COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/signature_tool.py"
+            "$<TARGET_FILE:signature_tool>" "$<TARGET_FILE:ossl_sig>")
+    endif()
+endif()

@@ -85,24 +85,100 @@ class Big {
         bool bit(int i) const { return BN_is_bit_set(b, i); }
         bool is_zero() const { return BN_is_zero(b); }
 
-        friend Big operator+(const Big &x, const Big &y) { Big r; BN_add(r.b, x.b, y.b); return r; }
-        friend Big operator-(const Big &x, const Big &y) { Big r; BN_sub(r.b, x.b, y.b); return r; }
-        friend Big operator*(const Big &x, const Big &y) { Big r; BN_mul(r.b, x.b, y.b, bn_ctx()); return r; }
-        friend Big operator/(const Big &x, const Big &y) { Big r; BN_div(r.b, nullptr, x.b, y.b, bn_ctx()); return r; }
-        friend Big operator%(const Big &x, const Big &y) { Big r; BN_nnmod(r.b, x.b, y.b, bn_ctx()); return r; } // in [0, y)
-        friend Big operator<<(const Big &x, int k) { Big r; BN_lshift(r.b, x.b, k); return r; }
-        friend Big operator>>(const Big &x, int k) { Big r; BN_rshift(r.b, x.b, k); return r; }
-        friend bool operator==(const Big &x, const Big &y) { return BN_cmp(x.b, y.b) == 0; }
-        friend bool operator!=(const Big &x, const Big &y) { return BN_cmp(x.b, y.b) != 0; }
-        friend bool operator<(const Big &x, const Big &y) { return BN_cmp(x.b, y.b) < 0; }
-        friend bool operator>=(const Big &x, const Big &y) { return BN_cmp(x.b, y.b) >= 0; }
+        friend Big operator+(const Big &x, const Big &y) { 
+            Big r;
+            BN_add(r.b, x.b, y.b); 
+            return r; 
+        }
 
-        Big powm(const Big &e, const Big &n) const { Big r; BN_mod_exp(r.b, b, e.b, n.b, bn_ctx()); return r; } // b^e mod n
-        Big inv(const Big &n) const { Big r; BN_mod_inverse(r.b, b, n.b, bn_ctx()); return r; } // b^-1 mod n
-        static Big gcd(const Big &x, const Big &y) { Big r; BN_gcd(r.b, x.b, y.b, bn_ctx()); return r; }
-        static Big random_bits(int bits) { Big r; BN_rand(r.b, bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY); return r; }
-        static Big random_below(const Big &n) { Big r; BN_rand_range(r.b, n.b); return r; } // [0, n)
+        friend Big operator-(const Big &x, const Big &y) { 
+            Big r; 
+            BN_sub(r.b, x.b, y.b); 
+            return r; 
+        }
+
+        friend Big operator*(const Big &x, const Big &y) { 
+            Big r; 
+            BN_mul(r.b, x.b, y.b, bn_ctx()); 
+            return r; 
+        }
+        friend Big operator/(const Big &x, const Big &y) { 
+            Big r; 
+            BN_div(r.b, nullptr, x.b, y.b, bn_ctx()); 
+            return r; 
+        }
+        friend Big operator%(const Big &x, const Big &y) { 
+            Big r; 
+            BN_nnmod(r.b, x.b, y.b, bn_ctx()); 
+            return r; 
+        } // in [0, y)
+        friend Big operator<<(const Big &x, int k) { 
+            Big r; 
+            BN_lshift(r.b, x.b, k); 
+            return r; 
+        }
+        friend Big operator>>(const Big &x, int k) { 
+            Big r; 
+            BN_rshift(r.b, x.b, k); 
+            return r; 
+        }
+
+        friend bool operator==(const Big &x, const Big &y) { 
+            return BN_cmp(x.b, y.b) == 0; 
+        }
+
+        friend bool operator!=(const Big &x, const Big &y) { 
+            return BN_cmp(x.b, y.b) != 0; 
+        }
+
+        friend bool operator<(const Big &x, const Big &y) { 
+            return BN_cmp(x.b, y.b) < 0; 
+        }
+
+        friend bool operator>=(const Big &x, const Big &y) { 
+            return BN_cmp(x.b, y.b) >= 0; 
+        }
+
+        Big powm(const Big &e, const Big &n) const { // b^e mod n
+            Big r; 
+            BN_mod_exp(r.b, b, e.b, n.b, bn_ctx()); 
+            return r; 
+        } 
+
+        Big inv(const Big &n) const { // b^-1 mod n
+            Big r; 
+            BN_mod_inverse(r.b, b, n.b, bn_ctx()); 
+            return r; 
+        } 
+
+        static Big gcd(const Big &x, const Big &y) { 
+            Big r; 
+            BN_gcd(r.b, x.b, y.b, bn_ctx()); 
+            return r; 
+        }
+
+        static Big random_bits(int bits) { 
+            Big r;
+            BN_rand(r.b, bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY); 
+            return r; 
+        }
+
+        static Big random_below(const Big &n) {  // [0, n)
+            Big r; 
+            BN_rand_range(r.b, n.b); 
+            return r; 
+        } 
 };
+
+// A0: square-and-multiply for the numerical example, not for private keys.
+inline Big powm_sm(Big m, Big e, Big n) {
+    Big r = Big(1) % n;
+    for (int i = e.bits() - 1; i >= 0; --i) {
+        r = r * r % n;
+        if (e.bit(i)) r = r * m % n;
+    }
+    return r;
+}
 
 // ====== E(F_p): points and the group law
 struct Point {
@@ -165,6 +241,13 @@ struct Poly {
         for (int i = 0; i < N; i++) 
             r.c[i] = (c[i] - o.c[i] + Q) % Q; 
         return r; 
+    }
+
+    Poly operator*(int scalar) const {
+        Poly r;
+        for (int i = 0; i < N; i++)
+            r.c[i] = (c[i] * scalar % Q + Q) % Q;
+        return r;
     }
 
     Poly operator*(const Poly &o) const { // schoolbook product with X^256 = -1 (Task D uses the NTT)
