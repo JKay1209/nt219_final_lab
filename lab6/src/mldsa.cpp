@@ -632,7 +632,7 @@ namespace mldsa {
 
     // ===== Task E4 =====
     // the cost of rejection, and what a signer without the check on z would publish.
-    static void rejection_experiment() {
+    void rejection_experiment() {
         Params P = params(44); 
         SecretKey sk; 
         Bytes xi(32); 

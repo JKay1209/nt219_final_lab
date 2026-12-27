@@ -108,6 +108,9 @@ echo OpenSSL root: %OPENSSL_ROOT_DIR%
 echo ================================================================================
 echo.
 
+:: Use the selected OpenSSL DLL for Catch2 discovery and CTest.
+set "PATH=%OPENSSL_ROOT_DIR%/bin;%PATH%"
+
 :: Configure
 echo == 1/3 Configure ==
 cmake -S . -B "%BUILD_DIR%" %GENERATOR% %CMAKE_CXX_COMPILER% ^

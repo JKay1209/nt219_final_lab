@@ -48,7 +48,6 @@ namespace sig {
 
         OSSL_PARAM_BLD *bld = OSSL_PARAM_BLD_new();
         OSSL_PARAM_BLD_push_utf8_string(bld, OSSL_PKEY_PARAM_EC_FIELD_TYPE, SN_X9_62_prime_field, 0);
-        OSSL_PARAM_BLD_push_utf8_string(bld, OSSL_PKEY_PARAM_EC_ENCODING, "explicit", 0);
         OSSL_PARAM_BLD_push_BN(bld, OSSL_PKEY_PARAM_EC_P, p);
         OSSL_PARAM_BLD_push_BN(bld, OSSL_PKEY_PARAM_EC_A, a);
         OSSL_PARAM_BLD_push_BN(bld, OSSL_PKEY_PARAM_EC_B, b);
@@ -93,11 +92,15 @@ namespace sig {
         return key;
     }
 
+    static bool is_mldsa(EVP_PKEY *key) {
+        return EVP_PKEY_is_a(key, "ML-DSA-44") || EVP_PKEY_is_a(key, "ML-DSA-65") ||
+               EVP_PKEY_is_a(key, "ML-DSA-87");
+    }
+
     static bool setup(EVP_MD_CTX *mctx, const char *scheme, EVP_PKEY *key, bool sign, const char *context) {
         if (!scheme || !key || !mctx) return false;
         string s(scheme);
-        bool ml = EVP_PKEY_is_a(key, "ML-DSA-44") || EVP_PKEY_is_a(key, "ML-DSA-65") ||
-                  EVP_PKEY_is_a(key, "ML-DSA-87");
+        bool ml = is_mldsa(key);
         if (s == "PURE") {
             if (!ml && !EVP_PKEY_is_a(key, "ED448")) return false;
         } else if (s == "ECDSA:SHA256" || s == "ECDSA:SHA384") {
@@ -206,25 +209,27 @@ namespace sig {
     }
 
     int sign_file(const char *scheme, const char *pem, const unsigned char *msg, size_t len,
-                  unsigned char *signature, size_t *siglen) {
+                  unsigned char *signature, size_t *siglen, const char *context) {
         EVP_PKEY *key = load_key(pem, true);
-        int ok = sign_key(scheme, key, msg, len, signature, siglen);
+        int ok = sign_key(scheme, key, msg, len, signature, siglen, context);
         EVP_PKEY_free(key);
         return ok;
     }
 
     int verify_file(const char *scheme, const char *pem, const unsigned char *msg, size_t len,
-                    const unsigned char *signature, size_t siglen) {
+                    const unsigned char *signature, size_t siglen, const char *context) {
         EVP_PKEY *key = load_key(pem, false);
-        int result = verify_key(scheme, key, msg, len, signature, siglen);
+        int result = verify_key(scheme, key, msg, len, signature, siglen, context);
         EVP_PKEY_free(key);
         return result;
     }
 
     int export_key(const char *priv_pem, const char *out_txt) {
-        if (!priv_pem || !out_txt || !strcmp(priv_pem, out_txt)) return 0;
+        if (!priv_pem || !out_txt || !strcmp(priv_pem, out_txt))
+            return 0;
         EVP_PKEY *k = load_key(priv_pem, true);
-        if (!k) return 0;
+        if (!k)
+            return 0;
         FILE *f = fopen(out_txt, "w");
         if (!f) {
             EVP_PKEY_free(k);
@@ -287,9 +292,9 @@ namespace sig {
             params = OSSL_PARAM_BLD_to_param(bld);
         bool ok = ctx && params && EVP_PKEY_fromdata_init(ctx) > 0 &&
                   EVP_PKEY_fromdata(ctx, &key, EVP_PKEY_PUBLIC_KEY, params) > 0;
-        FILE *out = ok ? fopen(pub_pem, "wb") : nullptr;
-        ok = out && PEM_write_PUBKEY(out, key) == 1;
-        if (out && fclose(out) != 0) ok = false;
+        BIO *out = ok ? BIO_new_file(pub_pem, "wb") : nullptr;
+        ok = out && PEM_write_bio_PUBKEY(out, key) == 1 && BIO_flush(out) == 1;
+        BIO_free(out);
         EVP_PKEY_free(key);
         OSSL_PARAM_free(params);
         OSSL_PARAM_BLD_free(bld);
@@ -361,11 +366,9 @@ namespace sig {
         X509_NAME_add_entry_by_txt(nm, "CN", MBSTRING_ASC, (const unsigned char *)cn, -1, -1, 0);
         X509_set_issuer_name(x, nm); // self-signed: issuer = subject
         int ok = key && X509_set_pubkey(x, key) && X509_sign(x, key, EVP_sha384()) > 0;
-        FILE *f = fopen(cert_pem, "wb");
-        ok = ok && f && PEM_write_X509(f, x);
-
-        if (f)
-            fclose(f);
+        BIO *out = ok ? BIO_new_file(cert_pem, "wb") : nullptr;
+        ok = out && PEM_write_bio_X509(out, x) == 1 && BIO_flush(out) == 1;
+        BIO_free(out);
 
         X509_free(x);
         EVP_PKEY_free(key);
@@ -375,11 +378,10 @@ namespace sig {
 
     // Split a certificate into what was signed (TBSCertificate, DER) and the signature value.
     static X509 *load_cert(const char *pem) {
-        FILE *f = fopen(pem, "rb");
-        if (!f)
-            return nullptr;
-        X509 *x = PEM_read_X509(f, nullptr, nullptr, nullptr);
-        fclose(f);
+        BIO *in = BIO_new_file(pem, "rb");
+        if (!in) return nullptr;
+        X509 *x = PEM_read_bio_X509(in, nullptr, nullptr, nullptr);
+        BIO_free(in);
         return x;
     }
 
@@ -437,15 +439,15 @@ namespace sig {
     }
 
     // A5 reads a PEM on each call. A6 reuses the same pair of handles.
-    int benchmark(const char *scheme, const char *priv, const char *pub, bool cached) {
+    static int measure(const char *scheme, const char *priv, const char *pub, bool cached,
+                       double rates[2], const char *context) {
         using Clock = chrono::steady_clock;
-        const unsigned char msg[] = "NT2205 Lab 06 benchmark message";
+        const unsigned char msg[] = "NT219_Lab_06_Hello_UIT123!!";
         Bytes signature(8192);
         size_t size = 0;
-        EVP_PKEY *sk = cached ? load_key(priv, true) : nullptr;
-        EVP_PKEY *pk = cached ? load_key(pub, false) : nullptr;
+        void *sk = cached ? nt_key_load(priv, 1) : nullptr;
+        void *pk = cached ? nt_key_load(pub, 0) : nullptr;
         bool ok = !cached || (sk && pk);
-        double rates[2] = {};
         for (int phase = 0; phase < 2 && ok; ++phase) {
             auto start = Clock::now();
             double elapsed;
@@ -453,10 +455,10 @@ namespace sig {
             do {
                 if (phase == 0) {
                     size = signature.size();
-                    ok = cached ? sign_key(scheme, sk, msg, sizeof msg, signature.data(), &size)
+                    ok = cached ? nt_sign_k(scheme, sk, msg, sizeof msg, signature.data(), &size)
                                 : sign_file(scheme, priv, msg, sizeof msg, signature.data(), &size);
                 } else {
-                    int result = cached ? verify_key(scheme, pk, msg, sizeof msg, signature.data(), size)
+                    int result = cached ? nt_verify_k(scheme, pk, msg, sizeof msg, signature.data(), size)
                                         : verify_file(scheme, pub, msg, sizeof msg, signature.data(), size);
                     ok = result == 1;
                 }
@@ -466,11 +468,41 @@ namespace sig {
             } while (elapsed < 1.0);
             if (ok) rates[phase] = count / elapsed;
         }
-        EVP_PKEY_free(sk);
-        EVP_PKEY_free(pk);
+        // Check context binding separately so A5 and A6 time the same message and settings.
+        if (ok && cached) {
+            EVP_PKEY *priv_key = static_cast<EVP_PKEY *>(sk);
+            EVP_PKEY *pub_key = static_cast<EVP_PKEY *>(pk);
+            if (is_mldsa(priv_key)) {
+                if (!context || !*context) 
+                    context = "NT219_Lab_06";
+                size = signature.size();
+                ok = sign_key(scheme, priv_key, msg, sizeof msg, signature.data(), &size, context) == 1
+                  && verify_key(scheme, pub_key, msg, sizeof msg, signature.data(), size, context) == 1
+                  && nt_verify_k(scheme, pk, msg, sizeof msg, signature.data(), size) == 0;
+                if (ok) printf("ML-DSA: valid with context '%s', invalid without context\n", context);
+            } else if (context && *context) {
+                fputs("Context requires an ML-DSA key\n", stderr);
+                ok = false;
+            }
+        }
+        nt_key_free(sk);
+        nt_key_free(pk);
         if (!ok) { fputs("Benchmark failed\n", stderr); return 1; }
         printf("%s %s sign %.1f/s verify %.1f/s signature %zu B public key file %zu B\n",
-               scheme, cached ? "cached" : "file", rates[0], rates[1], size, read_file(pub).size());
+               cached ? "A6 cached" : "A5 file", scheme, rates[0], rates[1], size, read_file(pub).size());
+        return 0;
+    }
+
+    int benchmark(const char *scheme, const char *priv, const char *pub, bool cached) {
+        double rates[2];
+        return measure(scheme, priv, pub, cached, rates, nullptr);
+    }
+
+    int bench(const char *scheme, const char *priv, const char *pub, const char *context) {
+        double file[2], cached[2];
+        if (measure(scheme, priv, pub, false, file, nullptr)) return 1;
+        if (measure(scheme, priv, pub, true, cached, context)) return 1;
+        printf("A6/A5 speedup: sign %.2fx, verify %.2fx\n", cached[0] / file[0], cached[1] / file[1]);
         return 0;
     }
 }
@@ -499,6 +531,8 @@ NT_API const char *nt_openssl_version(void) {
     return sig::openssl_version();
 }
 
+#endif
+
 NT_API void *nt_key_load(const char *pem, int priv) {
     return sig::load_key(pem, priv != 0);
 }
@@ -517,45 +551,15 @@ NT_API int nt_verify_k(const char *scheme, void *key, const unsigned char *msg, 
     return sig::verify_key(scheme, static_cast<EVP_PKEY *>(key), msg, len, signature, siglen);
 }
 
-NT_API int nt_sign_ctx(const char *scheme, void *handle, const unsigned char *msg, size_t len,
-                       unsigned char *signature, size_t *siglen, const char *context) {
-    return sig::sign_key(scheme, static_cast<EVP_PKEY *>(handle), msg, len, signature, siglen, context);
-}
-
-NT_API int nt_verify_ctx(const char *scheme, void *handle, const unsigned char *msg, size_t len,
-                         const unsigned char *signature, size_t siglen, const char *context) {
-    return sig::verify_key(scheme, static_cast<EVP_PKEY *>(handle), msg, len, signature, siglen, context);
-}
-
-NT_API int nt_cmd_recover(const char *pub_pem, const char *sig_file) {
-    return sig::cmd_recover(pub_pem, sig_file);
-}
-
-NT_API int nt_cmd_der(const char *sig_file) {
-    return sig::cmd_der(sig_file);
-}
-
-NT_API int nt_cmd_mkcert(const char *key_pem, const char *cert_pem, const char *cn) {
-    return sig::cmd_mkcert(key_pem, cert_pem, cn);
-}
-
-NT_API int nt_cmd_x509_split(const char *cert_pem, const char *issuer_pem, const char *tbs_out,
-                             const char *sig_out, const char *issuer_txt) {
-    return sig::cmd_x509_split(cert_pem, issuer_pem, tbs_out, sig_out, issuer_txt);
-}
-
-NT_API int nt_benchmark(const char *scheme, const char *priv, const char *pub, int cached) {
-    return sig::benchmark(scheme, priv, pub, cached != 0);
-}
-
-#endif
-
 #if defined(NT_BUILD_EXE)
 
 int sig::run_cli(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "version")) { puts(openssl_version()); return 0; }
     if (argc < 3) {
-        fprintf(stderr, "%s\nusage: ossl_sig keygen|sign|verify|export|import|bench|bench-file|hash|recover|der|mkcert|x509-split|version ...\n", openssl_version());
+        fprintf(stderr, "%s\nusage: ossl_sig keygen|sign|verify|export|import|bench|bench-file|hash|recover|der|mkcert|x509-split|version ...\n"
+                        "  ossl_sig bench SCHEME priv.pem pub.pem [ML-DSA-context]\n"
+                        "  ossl_sig bench-file SCHEME priv.pem pub.pem\n"
+                        "  ossl_sig sign|verify SCHEME key.pem message signature [ML-DSA-context]\n", openssl_version());
         return 2;
     }
     string cmd = argv[1];
@@ -566,10 +570,11 @@ int sig::run_cli(int argc, char **argv) {
         if (!keygen(argv[2], argv[3], argv[4])) { fprintf(stderr, "keygen failed\n"); return 1; }
         return 0;
     }
-    if (cmd == "sign" && argc == 6) {
+    if (cmd == "sign" && (argc == 6 || argc == 7)) {
         if (!ifstream(argv[4], ios::binary)) return 1;
         auto m = read_file(argv[4]);
-        if (!sign_file(argv[2], argv[3], m.data(), m.size(), signature.data(), &siglen)) {
+        const char *context = argc == 7 ? argv[6] : nullptr;
+        if (!sign_file(argv[2], argv[3], m.data(), m.size(), signature.data(), &siglen, context)) {
             fprintf(stderr, "sign failed\n"); return 1;
         }
         signature.resize(siglen);
@@ -577,11 +582,12 @@ int sig::run_cli(int argc, char **argv) {
         printf("%zu-byte signature written to %s\n", siglen, argv[5]);
         return 0;
     }
-    if (cmd == "verify" && argc == 6) {
+    if (cmd == "verify" && (argc == 6 || argc == 7)) {
         if (!ifstream(argv[4], ios::binary)) return 1;
         if (!ifstream(argv[5], ios::binary)) return 1;
         auto m = read_file(argv[4]), s = read_file(argv[5]);
-        int r = verify_file(argv[2], argv[3], m.data(), m.size(), s.data(), s.size());
+        const char *context = argc == 7 ? argv[6] : nullptr;
+        int r = verify_file(argv[2], argv[3], m.data(), m.size(), s.data(), s.size(), context);
         printf("%s\n", r == 1 ? "Signature OK" : r == 0 ? "Signature INVALID" : "error");
         return r == 1 ? 0 : 1;
     }
@@ -589,8 +595,10 @@ int sig::run_cli(int argc, char **argv) {
         return export_key(argv[2], argv[3]) ? 0 : 1;
     if (cmd == "import" && argc == 4)
         return import_rsa_public(argv[2], argv[3]) ? 0 : 1;
-    if ((cmd == "bench" || cmd == "bench-file") && argc == 5)
-        return benchmark(argv[2], argv[3], argv[4], cmd == "bench");
+    if (cmd == "bench" && (argc == 5 || argc == 6))
+        return bench(argv[2], argv[3], argv[4], argc == 6 ? argv[5] : nullptr);
+    if (cmd == "bench-file" && argc == 5)
+        return benchmark(argv[2], argv[3], argv[4], false);
     if (cmd == "hash" && argc == 4) return cmd_hash(argv[2], argv[3]);
     if (cmd == "recover" && argc == 4) return cmd_recover(argv[2], argv[3]);
     if (cmd == "der" && argc == 3) return cmd_der(argv[2]);

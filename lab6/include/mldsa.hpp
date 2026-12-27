@@ -72,7 +72,7 @@ namespace mldsa {
     int selftest(int level);
     int histogram();
 
-    static void rejection_experiment();
+    void rejection_experiment();
 }
 
 

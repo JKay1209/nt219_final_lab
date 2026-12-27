@@ -10,7 +10,7 @@ namespace ecdsa {
     Big bits2int(const Curve &C, const Bytes &b);
     Big rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *hash);
 
-    Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash);
+    Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash, const Big *fixed_k = nullptr);
     bool verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &sg, const char *hash);
     Bytes der_encode(const Sig &sg);
     bool der_decode(const Bytes &der, Sig &sg);
@@ -22,8 +22,8 @@ namespace ecdsa {
     int verify_file(const char *hash, const string &key, const Bytes &msg, const Bytes &der);
     int selftest();
     int wei25519_check(const char *path);
-
-    static void nonce_reuse_attack();
+    
+    void nonce_reuse_attack();
 }
 
 
@@ -37,6 +37,7 @@ NT_API int nt_ecdsa_sign(const char *hash, const char *key_txt, const unsigned c
 NT_API int nt_ecdsa_verify(const char *hash, const char *key_txt, const unsigned char *msg, size_t len,
                            const unsigned char *sig, size_t siglen);
 
+// Task E1 is unavailable. Kept for ABI compatibility, returns 0.
 NT_API int nt_nonce_reuse_attack();
 #endif
 

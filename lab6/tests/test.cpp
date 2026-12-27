@@ -156,7 +156,7 @@ TEST_CASE("A3 A4 A6 - OpenSSL signatures and cached keys") {
             REQUIRE(signature.size() == s.bytes);
         } else {
             REQUIRE(write_file("sig.der", signature));
-            REQUIRE(nt_cmd_der("sig.der") == 0);
+            REQUIRE(sig::cmd_der("sig.der") == 0);
         }
         REQUIRE(verify_ref(s.name, msg, signature) == 1);
         REQUIRE(verify_ref(s.name, changed, signature) == 0);
@@ -180,8 +180,7 @@ TEST_CASE("A5 A6 - file and cached key speeds") {
     for (const auto &s : schemes) {
         CAPTURE(s.alg, s.name);
         make_key(s.alg);
-        REQUIRE(nt_benchmark(s.name, "sk.pem", "pk.pem", 0) == 0);
-        REQUIRE(nt_benchmark(s.name, "sk.pem", "pk.pem", 1) == 0);
+        REQUIRE(sig::bench(s.name, "sk.pem", "pk.pem") == 0);
     }
 }
 
@@ -215,7 +214,7 @@ TEST_CASE("A3 B1 B2 - RSA encoding and padding selection") {
     REQUIRE(encoded.back() == 0xbc);
     REQUIRE(rsadsa::pss_verify(msg, encoded, 3071));
     REQUIRE(write_file("rsa.sig", first));
-    REQUIRE(nt_cmd_recover("pk.pem", "rsa.sig") == 0);
+    REQUIRE(sig::cmd_recover("pk.pem", "rsa.sig") == 0);
 }
 
 TEST_CASE("B3 - PKCS1 and PSS interoperability in both directions") {
@@ -325,8 +324,8 @@ TEST_CASE("C4 C5 - Wei25519 and P-384 interoperability and public point validati
 TEST_CASE("C6 - certificate signature covers the exact TBSCertificate bytes") {
     WorkDir dir;
     make_key("EC-P384");
-    REQUIRE(nt_cmd_mkcert("sk.pem", "cert.pem", "Lab06 CA") == 0);
-    REQUIRE(nt_cmd_x509_split("cert.pem", "cert.pem", "tbs.der", "cert.sig", "issuer.txt") == 0);
+    REQUIRE(sig::cmd_mkcert("sk.pem", "cert.pem", "Lab06 CA") == 0);
+    REQUIRE(sig::cmd_x509_split("cert.pem", "cert.pem", "tbs.der", "cert.sig", "issuer.txt") == 0);
     REQUIRE(load_params("issuer.txt").count("d") == 0);
     Bytes tbs = read_file("tbs.der");
     Bytes signature = read_file("cert.sig");
@@ -384,28 +383,30 @@ TEST_CASE("D2 D4 D5 D6 - ML-DSA public and secret encodings and interoperability
     }
 }
 
-TEST_CASE("A6 D5 - ML-DSA binds the NT2205 context") {
+TEST_CASE("A6 D5 - ML-DSA binds the NT219_Lab_06 context") {
     WorkDir dir;
     make_key("ML-DSA-65");
     auto fields = load_params("key.txt");
     Bytes seed = hex2bytes(fields["seed"]);
     REQUIRE(seed.size() == 32);
-    Bytes ctx = {'N','T','2','2','0','5'};
+    Bytes ctx = {'N','T','2','1','9','_','L','a','b','_','0','6'};
     Bytes out(3309);
     size_t n = out.size();
     REQUIRE(nt_mldsa_sign(65, seed.data(), msg.data(), msg.size(), ctx.data(), ctx.size(),
                           1, out.data(), &n) == 1);
     REQUIRE(n == out.size());
-    unique_ptr<void, decltype(&nt_key_free)> pub(nt_key_load("pk.pem", 0), nt_key_free);
+    unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> pub(sig::load_key("pk.pem", false), EVP_PKEY_free);
     REQUIRE(pub.get() != nullptr);
-    for (const char *context : {"NT2205", "", "other"}) {
-        int expected = string(context) == "NT2205" ? 1 : 0;
-        REQUIRE(nt_verify_ctx("PURE", pub.get(), msg.data(), msg.size(), out.data(), n, context) == expected);
+    for (const char *context : {"NT219_Lab_06", "", "other"}) {
+        int expected = string(context) == "NT219_Lab_06" ? 1 : 0;
+        REQUIRE(sig::verify_key("PURE", pub.get(), msg.data(), msg.size(), out.data(), n, context) == expected);
     }
     REQUIRE(verify_ref("PURE", msg, out) == 0);
-    unique_ptr<void, decltype(&nt_key_free)> sk(nt_key_load("sk.pem", 1), nt_key_free);
+    unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> sk(sig::load_key("sk.pem", true), EVP_PKEY_free);
     REQUIRE(sk.get() != nullptr);
-    REQUIRE(nt_sign_ctx("PURE", sk.get(), msg.data(), msg.size(), out.data(), &n, "NT2205") == 1);
+    REQUIRE(sig::sign_key("PURE", sk.get(), msg.data(), msg.size(), out.data(), &n, "NT219_Lab_06") == 1);
+    REQUIRE(sig::verify_key("PURE", pub.get(), msg.data(), msg.size(), out.data(), n, "NT219_Lab_06") == 1);
+    REQUIRE(nt_verify_k("PURE", pub.get(), msg.data(), msg.size(), out.data(), n) == 0);
     Bytes pk = hex2bytes(fields["pub"]);
     REQUIRE(mldsa::verify(pk, msg, ctx, out, mldsa::params(65)));
     REQUIRE_FALSE(mldsa::verify(pk, msg, {}, out, mldsa::params(65)));

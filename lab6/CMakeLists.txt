@@ -79,13 +79,20 @@ endif()
 # Targets: choose exe/dll by macro
 # =============================================================================
 set(NT_INC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-set(NT_SRC src/sig.cpp src/rsa.cpp src/ecdsa.cpp src/mldsa.cpp)
+set(NT_SRC src/rsa.cpp src/ecdsa.cpp src/mldsa.cpp)
 
 # Shared dependencies. Each source provides its own main or its C API.
 add_library(signature_modes INTERFACE)
 target_include_directories(signature_modes INTERFACE "${NT_INC}")
 target_link_libraries(signature_modes INTERFACE OpenSSL::Crypto Threads::Threads)
 target_compile_options(signature_modes INTERFACE ${NT_WARNINGS})
+
+# Build sig.cpp without main() once for the DLL, menu and Catch2.
+add_library(sig_core OBJECT src/sig.cpp)
+target_compile_definitions(sig_core PRIVATE NT_BUILD_DLL)
+target_link_libraries(sig_core PRIVATE signature_modes)
+set_target_properties(sig_core PROPERTIES POSITION_INDEPENDENT_CODE ON
+    CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 
 # --- EXE: core + main() ---
 function(nt_program target source)
@@ -118,23 +125,19 @@ if(BUILD_DLL)
         endif()
     endfunction()
 
-    nt_library(nt_sig   src/sig.cpp)
+    nt_library(nt_sig   $<TARGET_OBJECTS:sig_core>)
     nt_library(nt_rsa   src/rsa.cpp)
     nt_library(nt_ecdsa src/ecdsa.cpp)
     nt_library(nt_mldsa src/mldsa.cpp)
-else()
-    # The menu still needs the C API from sig.cpp when DLLs are disabled.
-    add_library(nt_sig OBJECT src/sig.cpp)
-    target_compile_definitions(nt_sig PRIVATE NT_BUILD_DLL)
-    target_link_libraries(nt_sig PRIVATE signature_modes)
 endif()
-target_link_libraries(signature_tool PRIVATE nt_sig)
+target_link_libraries(signature_tool PRIVATE sig_core)
 
 add_custom_target(taskA DEPENDS ossl_sig numdemo signature_tool)
 add_custom_target(taskB DEPENDS rsa_scratch ossl_sig)
 add_custom_target(taskC DEPENDS ecdsa_scratch ossl_sig numdemo)
 add_custom_target(taskD DEPENDS mldsa_scratch ossl_sig)
 if(BUILD_DLL)
+    add_dependencies(taskA nt_sig)
     add_dependencies(taskB nt_rsa nt_sig)
     add_dependencies(taskC nt_ecdsa nt_sig)
     add_dependencies(taskD nt_mldsa nt_sig)
@@ -166,10 +169,15 @@ if(BUILD_TESTS AND BUILD_TESTING)
     # Catch2 supplies main(). Compile the lab sources with their C API.
     add_executable(test_core tests/test.cpp ${NT_SRC} ${app_manifest})
     target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
-    target_link_libraries(test_core PRIVATE signature_modes Catch2::Catch2WithMain)
+    target_link_libraries(test_core PRIVATE sig_core signature_modes Catch2::Catch2WithMain)
 
     include(Catch)
-    catch_discover_tests(test_core TEST_PREFIX "core.")
+    # Use the selected OpenSSL DLL when CTest runs outside the build script.
+    if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.22)
+        set(crypto_path "PATH=path_list_prepend:${OPENSSL_ROOT_DIR}/bin")
+        set(test_properties PROPERTIES ENVIRONMENT_MODIFICATION "${crypto_path}")
+    endif()
+    catch_discover_tests(test_core TEST_PREFIX "core." ${test_properties})
 
     add_test(NAME taskA_numdemo COMMAND numdemo)
     add_test(NAME taskB_selftest COMMAND rsa_scratch selftest)
@@ -178,4 +186,8 @@ if(BUILD_TESTS AND BUILD_TESTING)
         add_test(NAME taskD_selftest_${level} COMMAND mldsa_scratch selftest ${level})
     endforeach()
     add_test(NAME taskD_histogram COMMAND mldsa_scratch histogram)
+    if(crypto_path)
+        get_property(cli_tests DIRECTORY PROPERTY TESTS)
+        set_tests_properties(${cli_tests} PROPERTIES ENVIRONMENT_MODIFICATION "${crypto_path}")
+    endif()
 endif()

@@ -3,8 +3,14 @@
 #include <openssl/ec.h>
 #include <cstring>
 #include <iostream>
+#include <limits>   
 
 using namespace std;
+
+
+static void flush_line() {
+    cin.ignore(numeric_limits<streamsize>::max(), '\n');
+}
 
 namespace ecdsa {
     // --------- X25519 -> Wei25519 & P-384 ---------
@@ -86,12 +92,12 @@ namespace ecdsa {
     }
 
     // --------- ECDSA ---------
-    Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash) {
+    Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash, const Big *fixed_k) {
         if (!valid_hash(hash) || d < Big(1) || d >= C.n) 
             return {};
         Bytes h1 = H(hash, msg);
-        Big k = rfc6979_k(C, d, h1, hash);
-        if (k.is_zero()) 
+        Big k = fixed_k ? *fixed_k : rfc6979_k(C, d, h1, hash);   // dùng k cố định nếu được truyền vào 
+        if (k.is_zero() || k >= C.n) 
             return {};
         Big e = bits2int(C, h1);
         Point R = C.mul(k, C.G);
@@ -324,15 +330,17 @@ namespace ecdsa {
 
     // ===== Task E1 =====
     // two signatures with one reused nonce leak the private key.
-    static void nonce_reuse_attack() {
+    void nonce_reuse_attack() {
         Curve C = wei25519();
         Big d = Big::random_below(C.n - Big(1)) + Big(1);
         Point Q = C.mul(d, C.G);
         Big k = Big::random_below(C.n - Big(1)) + Big(1);           // the SAME k, reused (insecure)
 
         string m1s, m2s;
-        cout << "Message 1: "; flush_line(); getline(cin, m1s);
-        cout << "Message 2: "; getline(cin, m2s);
+        cout << "Message 1: "; flush_line(); 
+        getline(cin, m1s);
+        cout << "Message 2: "; flush_line(); 
+        getline(cin, m2s);
         Bytes m1(m1s.begin(), m1s.end()),
              m2(m2s.begin(), m2s.end());
 

@@ -34,8 +34,8 @@ namespace rsadsa {
     RsaKey load_key(const char *path);
     int selftest();
 
-    static void attack_crt_fault();
-    static void attack_bb06();
+    void attack_crt_fault();
+    void attack_bb06();
 }
 
 #if defined(NT_BUILD_DLL)

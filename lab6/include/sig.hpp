@@ -18,9 +18,9 @@ namespace sig {
     int verify_key(const char *scheme, EVP_PKEY *handle, const unsigned char *msg, size_t len,
                    const unsigned char *signature, size_t siglen, const char *context = nullptr);
     int sign_file(const char *scheme, const char *pem, const unsigned char *msg, size_t len,
-                  unsigned char *signature, size_t *siglen);
+                  unsigned char *signature, size_t *siglen, const char *context = nullptr);
     int verify_file(const char *scheme, const char *pem, const unsigned char *msg, size_t len,
-                    const unsigned char *signature, size_t siglen);
+                    const unsigned char *signature, size_t siglen, const char *context = nullptr);
 
     int export_key(const char *priv_pem, const char *out_txt);
     int import_rsa_public(const char *key_txt, const char *pub_pem);
@@ -33,10 +33,11 @@ namespace sig {
     int cmd_x509_split(const char *cert_pem, const char *issuer_pem, const char *tbs_out,
                        const char *sig_out, const char *issuer_txt);
     int benchmark(const char *scheme, const char *priv, const char *pub, bool cached);
+    int bench(const char *scheme, const char *priv, const char *pub, const char *context = nullptr);
 }
 
 
-// signature_tool also needs these declarations when built with NT_BUILD_EXE.
+#if defined(NT_BUILD_DLL)
 NT_API int nt_keygen(const char *alg, const char *priv_pem, const char *pub_pem);
 
 // Returns 1 and the signature length in *siglen (sig must hold *siglen bytes on entry).
@@ -51,25 +52,16 @@ NT_API int nt_export(const char *priv_pem, const char *out_txt);
 
 NT_API const char *nt_openssl_version(void);
 
-// A6. Release each loaded key with nt_key_free. Context strings are optional for ML-DSA.
+#endif
+
+// A6. Release each loaded key with nt_key_free.
 NT_API void *nt_key_load(const char *pem, int priv);
-NT_API void nt_key_free(void *handle);
 NT_API int nt_sign_k(const char *scheme, void *key, const unsigned char *msg, size_t len,
                      unsigned char *signature, size_t *siglen);
 NT_API int nt_verify_k(const char *scheme, void *key, const unsigned char *msg, size_t len,
                        const unsigned char *signature, size_t siglen);
-NT_API int nt_sign_ctx(const char *scheme, void *key, const unsigned char *msg, size_t len,
-                       unsigned char *signature, size_t *siglen, const char *context);
-NT_API int nt_verify_ctx(const char *scheme, void *key, const unsigned char *msg, size_t len,
-                         const unsigned char *signature, size_t siglen, const char *context);
+NT_API void nt_key_free(void *handle);
 
-// Commands shared by ossl_sig and signature_tool. Return 0 on success.
-NT_API int nt_cmd_recover(const char *pub_pem, const char *sig_file);
-NT_API int nt_cmd_der(const char *sig_file);
-NT_API int nt_cmd_mkcert(const char *key_pem, const char *cert_pem, const char *cn);
-NT_API int nt_cmd_x509_split(const char *cert_pem, const char *issuer_pem, const char *tbs_out,
-                             const char *sig_out, const char *issuer_txt);
-NT_API int nt_benchmark(const char *scheme, const char *priv, const char *pub, int cached);
 
 #if defined(NT_BUILD_EXE)
 namespace sig {

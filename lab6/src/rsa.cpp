@@ -55,7 +55,7 @@ namespace rsadsa {
         }
     }
 
-    static Big carmichael(const RsaKey &k) {
+    Big carmichael(const RsaKey &k) {
         Big p1 = k.p - Big(1);
         Big q1 = k.q - Big(1);
         return p1 * q1 / Big::gcd(p1, q1);
@@ -199,12 +199,12 @@ namespace rsadsa {
     }
 
     // --------- 5. the two signature schemes ----------
-    static bool public_ok(const RsaKey &k) {
+    bool public_ok(const RsaKey &k) {
         return k.n.bits() >= 2048 && k.n.bits() <= 4096 && k.n.bit(0)
             && k.e >= Big(3) && k.e.bit(0) && k.e < k.n;
     }
 
-    static bool private_ok(const RsaKey &k) {
+    bool private_ok(const RsaKey &k) {
         return public_ok(k) && !k.d.is_zero() && k.p >= Big(3) && k.q >= Big(3)
             && k.p != k.q && k.p * k.q == k.n && k.e * k.d % carmichael(k) == Big(1);
     }
@@ -286,7 +286,7 @@ namespace rsadsa {
         return k;
     }
 
-    static bool time_crt(const RsaKey &k, const Bytes &msg) {
+    bool time_crt(const RsaKey &k, const Bytes &msg) {
         using Clock = chrono::steady_clock;
         const int rounds = 20;
         Big m = Big::Bytes2BN(emsa_pkcs1(msg, k_len(k)));
@@ -330,7 +330,7 @@ namespace rsadsa {
 
     // ===== Task E ========
     // Task E2: a glitch in the mod-q half of the CRT; one faulty signature factors n.
-    static void attack_crt_fault() {
+    void attack_crt_fault() {
         RsaKey k = keygen(2048);
         Bytes msg = {'N', 'T', '2', '2', '0', '5'};
         Big m = Big::Bytes2BN(emsa_pkcs1(msg, k_len(k))); // public: anyone can encode msg
@@ -353,7 +353,7 @@ namespace rsadsa {
     }
 
     // Task E3: Bleichenbacher 2006, e = 3, a verifier that parses from the left and ignores trailing bytes.
-    static bool lax_verify(const RsaKey &k, const Bytes &msg, const Bytes &sig) {
+    bool lax_verify(const RsaKey &k, const Bytes &msg, const Bytes &sig) {
         Bytes em = rsavp1(k, Big::Bytes2BN(sig)).BN2Bytes(k_len(k));
         if (em[0] != 0x00 || em[1] != 0x01)
             return false;
@@ -366,7 +366,7 @@ namespace rsadsa {
         return Bytes(em.begin() + i, em.begin() + i + t.size()) == t; // the bug: what follows t is ignored
     }
 
-    static Big icbrt(const Big &x) {    // smallest s with s^3 >= x
+    Big icbrt(const Big &x) {    // smallest s with s^3 >= x
         Big lo(0),
             hi = Big(1) << (x.bits() / 3 + 2);
         while (lo < hi) {
@@ -379,7 +379,7 @@ namespace rsadsa {
         return lo;
     }
 
-    static void attack_bb06() {
+    void attack_bb06() {
         RsaKey k = keygen(3072, 3);
         Bytes msg = {'g', 'r', 'a', 'd', 'e', '=', '1', '0'};
         Bytes prefix = cat({Bytes{0x00, 0x01, 0xFF, 0x00}, digest_info("SHA384"), H("SHA384", msg)}); // 71 bytes

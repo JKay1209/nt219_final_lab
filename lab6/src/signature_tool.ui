@@ -1,0 +1,1545 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SignatureTool</class>
+ <widget class="QMainWindow" name="SignatureTool">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>880</width>
+    <height>710</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Digital Signature Tool — Lab 6</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="mainLayout">
+    <item>
+     <widget class="QTabWidget" name="tabs">
+      <property name="currentIndex">
+       <number>0</number>
+      </property>
+      <widget class="QWidget" name="rsaTab">
+       <attribute name="title">
+        <string>RSA</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="rsaLayout">
+        <property name="leftMargin">
+         <number>6</number>
+        </property>
+        <property name="topMargin">
+         <number>6</number>
+        </property>
+        <property name="rightMargin">
+         <number>6</number>
+        </property>
+        <property name="bottomMargin">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QTabWidget" name="rsaSubtabs">
+          <property name="currentIndex">
+           <number>0</number>
+          </property>
+          <widget class="QWidget" name="rsaSignVerifyTab">
+           <attribute name="title">
+            <string>Sign &amp; Verify</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="rsaSignVerifyLayout">
+            <item>
+             <widget class="QGroupBox" name="rsaKeyBox">
+              <property name="title">
+               <string>Keys and settings</string>
+              </property>
+              <layout class="QVBoxLayout" name="rsaKeyBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="rsaParameters">
+                 <item>
+                  <widget class="QLabel" name="rsaBitsLabel">
+                   <property name="text">
+                    <string>Key size</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="rsaParameter">
+                   <item>
+                    <property name="text">
+                     <string>3072 bits</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>2048 bits</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>4096 bits</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="rsaPadLabel">
+                   <property name="text">
+                    <string>Padding</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="rsaOption">
+                   <item>
+                    <property name="text">
+                     <string>PSS</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>PKCS#1 v1.5</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="rsaHash">
+                   <property name="text">
+                    <string>SHA-384   ·   e = 65537</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="rsaKeySpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaGenerate">
+                   <property name="text">
+                    <string>Generate key pair…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="rsaKeyRow">
+                 <item>
+                  <widget class="QLabel" name="rsaKeyLabel">
+                   <property name="text">
+                    <string>Private key</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="rsaKey">
+                   <property name="placeholderText">
+                    <string>private.txt</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaBrowseKey">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="rsaPublicRow">
+                 <item>
+                  <widget class="QLabel" name="rsaPublicLabel">
+                   <property name="text">
+                    <string>Public key</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="rsaPublic">
+                   <property name="placeholderText">
+                    <string>public.txt</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaBrowsePublic">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="rsaMessageBox">
+              <property name="title">
+               <string>Message</string>
+              </property>
+              <layout class="QVBoxLayout" name="rsaMessageBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="rsaInputRow">
+                 <item>
+                  <widget class="QLabel" name="rsaInputLabel">
+                   <property name="text">
+                    <string>Input</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="rsaMode">
+                   <item>
+                    <property name="text">
+                     <string>Text (UTF-8)</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>Hex</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>File</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="rsaFile">
+                   <property name="placeholderText">
+                    <string>Select a file to use its exact bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaBrowseFile">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="rsaBytes">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="rsaMessage">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>86</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Type or paste a message here.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="rsaSignatureBox">
+              <property name="title">
+               <string>Signature (hex)</string>
+              </property>
+              <layout class="QVBoxLayout" name="rsaSignatureBoxLayout">
+               <item>
+                <widget class="QPlainTextEdit" name="rsaSignature">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>90</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Paste a hexadecimal signature here or click Sign to create one.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="rsaSignatureTools">
+                 <item>
+                  <widget class="QLabel" name="rsaSize">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="rsaSigSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaLoad">
+                   <property name="text">
+                    <string>Open signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaSave">
+                   <property name="text">
+                    <string>Save signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaCopy">
+                   <property name="text">
+                    <string>Copy hex</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="rsaClear">
+                   <property name="text">
+                    <string>Clear</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="rsaActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="rsaStatus">
+                <property name="text">
+                 <string>Generate or select a key to get started.</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="rsaSign">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Sign</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="rsaVerify">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Verify</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QWidget" name="rsaDemoTab">
+           <attribute name="title">
+            <string>Attack Demos (Task E)</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="rsaDemoLayout" stretch="0,1,0">
+            <item>
+             <widget class="QGroupBox" name="rsaDemoBox">
+              <property name="title">
+               <string>Exported Attack APIs (nt_rsa)</string>
+              </property>
+              <layout class="QVBoxLayout" name="rsaDemoBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="rsaCrtRow" stretch="0,1">
+                 <item>
+                  <widget class="QPushButton" name="rsaDemoCrt">
+                   <property name="minimumSize">
+                    <size>
+                     <width>300</width>
+                     <height>0</height>
+                    </size>
+                   </property>
+                   <property name="text">
+                    <string>Run CRT Fault Attack (nt_rsa_attack_crt_fault)</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="rsaCrtHint">
+                   <property name="text">
+                    <string>Task E2: RSA-2048 1-bit glitch in mod-q CRT factors n via gcd(s^e - m, n).</string>
+                   </property>
+                   <property name="wordWrap">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="rsaBbRow" stretch="0,1">
+                 <item>
+                  <widget class="QPushButton" name="rsaDemoBb06">
+                   <property name="minimumSize">
+                    <size>
+                     <width>300</width>
+                     <height>0</height>
+                    </size>
+                   </property>
+                   <property name="text">
+                    <string>Run Bleichenbacher '06 (nt_rsa_attack_bb06)</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="rsaBbHint">
+                   <property name="text">
+                    <string>Task E3: RSA-3072 (e = 3) cube-root forgery accepted by lax verifier, rejected by strict verifier.</string>
+                   </property>
+                   <property name="wordWrap">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="rsaDemoOutputBox">
+              <property name="title">
+               <string>Output</string>
+              </property>
+              <layout class="QVBoxLayout" name="rsaDemoOutputBoxLayout">
+               <item>
+                <widget class="QPlainTextEdit" name="rsaDemoOutput">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>120</height>
+                  </size>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Click an attack button above to run the exported C++ API.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="rsaDemoActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="rsaDemoStatus">
+                <property name="text">
+                 <string>Ready to run RSA exported attack demos.</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="rsaDemoCopy">
+                <property name="text">
+                 <string>Copy output</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="rsaDemoClear">
+                <property name="text">
+                 <string>Clear</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="ecTab">
+       <attribute name="title">
+        <string>ECDSA</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="ecLayout">
+        <property name="leftMargin">
+         <number>6</number>
+        </property>
+        <property name="topMargin">
+         <number>6</number>
+        </property>
+        <property name="rightMargin">
+         <number>6</number>
+        </property>
+        <property name="bottomMargin">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QTabWidget" name="ecSubtabs">
+          <property name="currentIndex">
+           <number>0</number>
+          </property>
+          <widget class="QWidget" name="ecSignVerifyTab">
+           <attribute name="title">
+            <string>Sign &amp; Verify</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="ecSignVerifyLayout">
+            <item>
+             <widget class="QGroupBox" name="ecKeyBox">
+              <property name="title">
+               <string>Keys and settings</string>
+              </property>
+              <layout class="QVBoxLayout" name="ecKeyBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="ecParameters">
+                 <item>
+                  <widget class="QLabel" name="ecCurveLabel">
+                   <property name="text">
+                    <string>Curve</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="ecParameter">
+                   <item>
+                    <property name="text">
+                     <string>Wei25519</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>P-384</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="ecHashLabel">
+                   <property name="text">
+                    <string>Hash</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="ecOption">
+                   <item>
+                    <property name="text">
+                     <string>SHA-256</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>SHA-384</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="ecFormat">
+                   <property name="text">
+                    <string>DER signature</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="ecKeySpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecGenerate">
+                   <property name="text">
+                    <string>Generate key…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="ecKeyRow">
+                 <item>
+                  <widget class="QLabel" name="ecKeyLabel">
+                   <property name="text">
+                    <string>Key file</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="ecKey">
+                   <property name="placeholderText">
+                    <string>Choose a Lab 6 key file (.txt)</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecBrowseKey">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QLabel" name="ecKeyHint">
+                 <property name="text">
+                  <string>The generated file contains both the private scalar and public point. Keep it private.</string>
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="ecMessageBox">
+              <property name="title">
+               <string>Message</string>
+              </property>
+              <layout class="QVBoxLayout" name="ecMessageBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="ecInputRow">
+                 <item>
+                  <widget class="QLabel" name="ecInputLabel">
+                   <property name="text">
+                    <string>Input</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="ecMode">
+                   <item>
+                    <property name="text">
+                     <string>Text (UTF-8)</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>Hex</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>File</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="ecFile">
+                   <property name="placeholderText">
+                    <string>Select a file to use its exact bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecBrowseFile">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="ecBytes">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="ecMessage">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>86</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Type or paste a message here.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="ecSignatureBox">
+              <property name="title">
+               <string>Signature (hex)</string>
+              </property>
+              <layout class="QVBoxLayout" name="ecSignatureBoxLayout">
+               <item>
+                <widget class="QPlainTextEdit" name="ecSignature">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>90</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Paste a hexadecimal signature here or click Sign to create one.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="ecSignatureTools">
+                 <item>
+                  <widget class="QLabel" name="ecSize">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="ecSigSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecLoad">
+                   <property name="text">
+                    <string>Open signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecSave">
+                   <property name="text">
+                    <string>Save signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecCopy">
+                   <property name="text">
+                    <string>Copy hex</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecClear">
+                   <property name="text">
+                    <string>Clear</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="ecActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="ecStatus">
+                <property name="text">
+                 <string>Generate or select a key to get started.</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="ecSign">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Sign</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="ecVerify">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Verify</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QWidget" name="ecDemoTab">
+           <attribute name="title">
+            <string>Attack Demo (Task E1)</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="ecDemoLayout" stretch="0,1,0">
+            <item>
+             <widget class="QGroupBox" name="ecDemoBox">
+              <property name="title">
+               <string>ECDSA Nonce Reuse Attack (nt_nonce_reuse_attack — Task E1)</string>
+              </property>
+              <layout class="QVBoxLayout" name="ecDemoBoxLayout">
+               <item>
+                <widget class="QLabel" name="ecDemoHint">
+                 <property name="text">
+                  <string>Signs two distinct messages on Wei25519 (SHA-256) with the same random nonce k, then recovers k and private key d solely from the two public signatures.</string>
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="ecDemoMsg1Row" stretch="0,1">
+                 <item>
+                  <widget class="QLabel" name="ecDemoMsg1Label">
+                   <property name="text">
+                    <string>Message 1</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="ecDemoMsg1">
+                   <property name="text">
+                    <string>Transfer 100 VND to Alice</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="ecDemoMsg2Row" stretch="0,1">
+                 <item>
+                  <widget class="QLabel" name="ecDemoMsg2Label">
+                   <property name="text">
+                    <string>Message 2</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="ecDemoMsg2">
+                   <property name="text">
+                    <string>Transfer 999999 VND to Bob</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="ecDemoBtnRow">
+                 <item>
+                  <spacer name="ecDemoBtnSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="ecDemoRun">
+                   <property name="text">
+                    <string>Run Nonce Reuse Attack (nt_nonce_reuse_attack)</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="ecDemoOutputBox">
+              <property name="title">
+               <string>Output</string>
+              </property>
+              <layout class="QVBoxLayout" name="ecDemoOutputBoxLayout">
+               <item>
+                <widget class="QPlainTextEdit" name="ecDemoOutput">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>120</height>
+                  </size>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Enter two different messages and click Run.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="ecDemoActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="ecDemoStatus">
+                <property name="text">
+                 <string>Ready to run nt_nonce_reuse_attack().</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="ecDemoCopy">
+                <property name="text">
+                 <string>Copy output</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="ecDemoClear">
+                <property name="text">
+                 <string>Clear</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="mlTab">
+       <attribute name="title">
+        <string>ML-DSA</string>
+       </attribute>
+       <layout class="QVBoxLayout" name="mlLayout">
+        <property name="leftMargin">
+         <number>6</number>
+        </property>
+        <property name="topMargin">
+         <number>6</number>
+        </property>
+        <property name="rightMargin">
+         <number>6</number>
+        </property>
+        <property name="bottomMargin">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QTabWidget" name="mlSubtabs">
+          <property name="currentIndex">
+           <number>0</number>
+          </property>
+          <widget class="QWidget" name="mlSignVerifyTab">
+           <attribute name="title">
+            <string>Sign &amp; Verify</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="mlSignVerifyLayout">
+            <item>
+             <widget class="QGroupBox" name="mlKeyBox">
+              <property name="title">
+               <string>Keys and settings</string>
+              </property>
+              <layout class="QVBoxLayout" name="mlKeyBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="mlParameters">
+                 <item>
+                  <widget class="QLabel" name="mlLevelLabel">
+                   <property name="text">
+                    <string>Parameter set</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="mlParameter">
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-65</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-44</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-87</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="mlContextLabel">
+                   <property name="text">
+                    <string>Context</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="mlContext">
+                   <property name="placeholderText">
+                    <string>Optional, up to 255 UTF-8 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QCheckBox" name="mlDeterministic">
+                   <property name="text">
+                    <string>Deterministic</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlGenerate">
+                   <property name="text">
+                    <string>Generate key…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="mlKeyRow">
+                 <item>
+                  <widget class="QLabel" name="mlKeyLabel">
+                   <property name="text">
+                    <string>Key file</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="mlKey">
+                   <property name="placeholderText">
+                    <string>Choose a Lab 6 key file (.txt)</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlBrowseKey">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QLabel" name="mlKeyHint">
+                 <property name="text">
+                  <string>The generated file contains both the secret seed and public key. Keep it private.</string>
+                 </property>
+                 <property name="wordWrap">
+                  <bool>true</bool>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="mlMessageBox">
+              <property name="title">
+               <string>Message</string>
+              </property>
+              <layout class="QVBoxLayout" name="mlMessageBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="mlInputRow">
+                 <item>
+                  <widget class="QLabel" name="mlInputLabel">
+                   <property name="text">
+                    <string>Input</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="mlMode">
+                   <item>
+                    <property name="text">
+                     <string>Text (UTF-8)</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>Hex</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>File</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="mlFile">
+                   <property name="placeholderText">
+                    <string>Select a file to use its exact bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlBrowseFile">
+                   <property name="text">
+                    <string>Browse…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLabel" name="mlBytes">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="mlMessage">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>86</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Type or paste a message here.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="mlSignatureBox">
+              <property name="title">
+               <string>Signature (hex)</string>
+              </property>
+              <layout class="QVBoxLayout" name="mlSignatureBoxLayout">
+               <item>
+                <widget class="QPlainTextEdit" name="mlSignature">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>90</height>
+                  </size>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Paste a hexadecimal signature here or click Sign to create one.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="mlSignatureTools">
+                 <item>
+                  <widget class="QLabel" name="mlSize">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="mlSigSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlLoad">
+                   <property name="text">
+                    <string>Open signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlSave">
+                   <property name="text">
+                    <string>Save signature…</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlCopy">
+                   <property name="text">
+                    <string>Copy hex</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlClear">
+                   <property name="text">
+                    <string>Clear</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="mlActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="mlStatus">
+                <property name="text">
+                 <string>Generate or select a key to get started.</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="mlSign">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Sign</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="mlVerify">
+                <property name="minimumSize">
+                 <size>
+                  <width>94</width>
+                  <height>30</height>
+                 </size>
+                </property>
+                <property name="text">
+                 <string>Verify</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+          <widget class="QWidget" name="mlDemoTab">
+           <attribute name="title">
+            <string>API Demos (Seed &amp; Task E4)</string>
+           </attribute>
+           <layout class="QVBoxLayout" name="mlDemoLayout" stretch="0,1,0">
+            <item>
+             <widget class="QGroupBox" name="mlSeedBox">
+              <property name="title">
+               <string>Deterministic KeyGen from 32-byte Seed (nt_mldsa_keygen)</string>
+              </property>
+              <layout class="QVBoxLayout" name="mlSeedBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="mlSeedTopRow">
+                 <item>
+                  <widget class="QLabel" name="mlSeedParamLabel">
+                   <property name="text">
+                    <string>Parameter set</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QComboBox" name="mlSeedParam">
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-65</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-44</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>ML-DSA-87</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlSeedRandom">
+                   <property name="text">
+                    <string>Random 32B seed</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="mlSeedTopSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlSeedDerive">
+                   <property name="text">
+                    <string>Derive public key (nt_mldsa_keygen)</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="mlSeedInputRow" stretch="0,1">
+                 <item>
+                  <widget class="QLabel" name="mlSeedLabel">
+                   <property name="text">
+                    <string>Seed (hex)</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QLineEdit" name="mlSeedInput">
+                   <property name="placeholderText">
+                    <string>64 hex characters (32 bytes)</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="mlSeedPkOutput">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>64</height>
+                  </size>
+                 </property>
+                 <property name="maximumSize">
+                  <size>
+                   <width>16777215</width>
+                   <height>96</height>
+                  </size>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Derived public key (hex) will appear here.</string>
+                 </property>
+                </widget>
+               </item>
+               <item>
+                <layout class="QHBoxLayout" name="mlSeedPkBar">
+                 <item>
+                  <widget class="QLabel" name="mlSeedPkSize">
+                   <property name="text">
+                    <string>0 bytes</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <spacer name="mlSeedPkSpace">
+                   <property name="orientation">
+                    <enum>Qt::Horizontal</enum>
+                   </property>
+                   <property name="sizeHint" stdset="0">
+                    <size>
+                     <width>12</width>
+                     <height>8</height>
+                    </size>
+                   </property>
+                  </spacer>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlSeedPkCopy">
+                   <property name="text">
+                    <string>Copy public key hex</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QGroupBox" name="mlExpBox">
+              <property name="title">
+               <string>Rejection Sampling Experiment (nt_rejection_experiment — Task E4)</string>
+              </property>
+              <layout class="QVBoxLayout" name="mlExpBoxLayout">
+               <item>
+                <layout class="QHBoxLayout" name="mlExpTopRow" stretch="1,0">
+                 <item>
+                  <widget class="QLabel" name="mlExpHint">
+                   <property name="text">
+                    <string>Measures ML-DSA-44 rejection tries and demonstrates sign leakage on z = y + c·s1 when rejection is skipped.</string>
+                   </property>
+                   <property name="wordWrap">
+                    <bool>true</bool>
+                   </property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="mlExpRun">
+                   <property name="text">
+                    <string>Run Rejection Experiment (nt_rejection_experiment)</string>
+                   </property>
+                  </widget>
+                 </item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QPlainTextEdit" name="mlDemoOutput">
+                 <property name="minimumSize">
+                  <size>
+                   <width>0</width>
+                   <height>100</height>
+                  </size>
+                 </property>
+                 <property name="readOnly">
+                  <bool>true</bool>
+                 </property>
+                 <property name="placeholderText">
+                  <string>Experiment output will appear here.</string>
+                 </property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <layout class="QHBoxLayout" name="mlDemoActions" stretch="1,0,0">
+              <item>
+               <widget class="QLabel" name="mlDemoStatus">
+                <property name="text">
+                 <string>Ready to demo nt_mldsa_keygen and nt_rejection_experiment.</string>
+                </property>
+                <property name="textFormat">
+                 <enum>Qt::PlainText</enum>
+                </property>
+                <property name="wordWrap">
+                 <bool>true</bool>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="mlDemoCopy">
+                <property name="text">
+                 <string>Copy log</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="mlDemoClear">
+                <property name="text">
+                 <string>Clear log</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </item>
+           </layout>
+          </widget>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
