@@ -55,14 +55,22 @@ NT_API void nt_ctx_free(nt_ctx* ctx) {
 
 // Task D
 NT_API int nt_pki_gen_key(const char* outDir) {
-    if (!outDir) return ST_USAGE;
-    try { return taskD::generateKey(outDir, console); }
+    return nt_pki_gen_key_ex(outDir, "ecdsa384");
+}
+
+NT_API int nt_pki_gen_key_ex(const char* outDir, const char* algorithm) {
+    if (!outDir || !algorithm) return ST_USAGE;
+    try { return taskD::generateKey(outDir, console, algorithm); }
     catch (...) { return ST_INTERNAL; }
 }
 
 NT_API int nt_pki_gen_csr(const char* outDir, const char* domain) {
-    if (!outDir || !domain) return ST_USAGE;
-    try { return taskD::generateCsr(outDir, domain, console); }
+    return nt_pki_gen_csr_ex(outDir, domain, "ecdsa384");
+}
+
+NT_API int nt_pki_gen_csr_ex(const char* outDir, const char* domain, const char* algorithm) {
+    if (!outDir || !domain || !algorithm) return ST_USAGE;
+    try { return taskD::generateCsr(outDir, domain, console, algorithm); }
     catch (...) { return ST_INTERNAL; }
 }
 
@@ -118,6 +126,7 @@ Args parseArgs(int argc, char** argv) {
         const string k = t.substr(2);
         const bool allowed =
             (a.cmd == "bench" && (k == "quick" || k == "runs" || k == "out")) ||
+            (k == "key-alg" && (a.cmd == "gen-key" || a.cmd == "gen-csr")) ||
             (k == "out-dir" && (a.cmd == "gen-key" || a.cmd == "gen-csr" || a.cmd == "pki-all")) ||
             (k == "domain" && (a.cmd == "gen-csr" || a.cmd == "predict-cname" || a.cmd == "pki-all")) ||
             (a.cmd == "verify-csr" && k == "csr") || (a.cmd == "predict-cname" && k == "der");
@@ -147,9 +156,10 @@ hash_digest_tool --version
 ALG: SHA224 SHA256 SHA384 SHA512 SHA512-256 SHA3-224 SHA3-256 SHA3-384 SHA3-512
     SHAKE128 SHAKE256 (-l = output bytes, default 32)
 
-Task D (PKI: ECDSA P-384 key, CSR, predicted CNAME)
-hash_digest_tool gen-key       --out-dir D
-hash_digest_tool gen-csr       --out-dir D --domain example.com
+Task D (PKI: key, CSR, predicted CNAME)
+ALG: ecdsa384 (default), ecdsa256, rsa3072, rsa4096, ed448
+hash_digest_tool gen-key       --out-dir D [--key-alg ALG]
+hash_digest_tool gen-csr       --out-dir D --domain example.com [--key-alg ALG]
 hash_digest_tool verify-csr    --csr D/server.csr
 hash_digest_tool predict-cname --der D/server.der --domain example.com
 hash_digest_tool pki-all       --out-dir D --domain example.com
@@ -375,8 +385,9 @@ static int runHash(int argc, char** argv) {
 
 static int runPki(const Args& a) {
     const string dir = a.get("out-dir", ".");
-    if (a.cmd == "gen-key") return taskD::generateKey(dir, console);
-    if (a.cmd == "gen-csr") return taskD::generateCsr(dir, a.need("domain"), console);
+    const string algorithm = a.get("key-alg", "ecdsa384");
+    if (a.cmd == "gen-key") return taskD::generateKey(dir, console, algorithm);
+    if (a.cmd == "gen-csr") return taskD::generateCsr(dir, a.need("domain"), console, algorithm);
     if (a.cmd == "verify-csr") return taskD::verifyRequest(a.need("csr"), console);
 
     string name, value;

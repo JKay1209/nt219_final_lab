@@ -51,6 +51,8 @@ NT_API size_t  nt_ctx_size(const nt_ctx* ctx);
 NT_API void    nt_ctx_free(nt_ctx* ctx);                  
 
 NT_API int nt_pki_gen_key(const char* outDir);
+NT_API int nt_pki_gen_key_ex(const char* outDir, const char* algorithm);
+NT_API int nt_pki_gen_csr_ex(const char* outDir, const char* domain, const char* algorithm);
 NT_API int nt_pki_gen_csr(const char* outDir, const char* domain);
 NT_API int nt_pki_verify_csr(const char* csrPemPath);
 

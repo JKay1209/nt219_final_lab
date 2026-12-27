@@ -136,17 +136,21 @@ _lib.nt_pki_gen_key.argtypes = [c_char_p]
 _lib.nt_pki_gen_key.restype = c_int
 _lib.nt_pki_gen_csr.argtypes = [c_char_p, c_char_p]
 _lib.nt_pki_gen_csr.restype = c_int
+_lib.nt_pki_gen_key_ex.argtypes = [c_char_p, c_char_p]
+_lib.nt_pki_gen_key_ex.restype = c_int
+_lib.nt_pki_gen_csr_ex.argtypes = [c_char_p, c_char_p, c_char_p]
+_lib.nt_pki_gen_csr_ex.restype = c_int
 _lib.nt_pki_verify_csr.argtypes = [c_char_p]
 _lib.nt_pki_verify_csr.restype = c_int
 
 
-def generate_key(directory):
-    if _lib.nt_pki_gen_key(os.fsencode(directory)):
+def generate_key(directory, algorithm="ecdsa384"):
+    if _lib.nt_pki_gen_key_ex(os.fsencode(directory), algorithm.encode()):
         raise ValueError("Không thể tạo khóa. Kiểm tra quyền ghi và tệp khóa đã tồn tại.")
 
 
-def generate_csr(directory, domain):
-    if _lib.nt_pki_gen_csr(os.fsencode(directory), domain.encode()):
+def generate_csr(directory, domain, algorithm="ecdsa384"):
+    if _lib.nt_pki_gen_csr_ex(os.fsencode(directory), domain.encode(), algorithm.encode()):
         raise ValueError("Không tạo được CSR. Kiểm tra tên miền, khóa và quyền ghi.")
 
 

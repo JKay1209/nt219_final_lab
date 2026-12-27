@@ -59,8 +59,23 @@ namespace taskD {
         return filesystem::copy_file(file, filesystem::u8path(path), filesystem::copy_options::none, ec);
     }
 
-    bool genKeyFile(const string& keyPath, Output log) {
-        Key key(EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", "P-384"), EVP_PKEY_free);
+    static bool validAlgorithm(const string& algorithm) {
+        return algorithm == "ecdsa384" || algorithm == "ecdsa256" ||
+               algorithm == "rsa3072" || algorithm == "rsa4096" || algorithm == "ed448";
+    }
+
+    bool genKeyFile(const string& keyPath, Output log, const string& algorithm) {
+        if (!validAlgorithm(algorithm)) return false;
+        Key key(nullptr, EVP_PKEY_free);
+        if (algorithm == "ed448") {
+            key.reset(EVP_PKEY_Q_keygen(nullptr, nullptr, "ED448"));
+        } else if (algorithm == "rsa3072" || algorithm == "rsa4096") {
+            const size_t bits = algorithm == "rsa3072" ? 3072 : 4096;
+            key.reset(EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", bits));
+        } else {
+            const char* curve = algorithm == "ecdsa256" ? "P-256" : "P-384";
+            key.reset(EVP_PKEY_Q_keygen(nullptr, nullptr, "EC", curve));
+        }
         if (!key) {
             ERR_print_errors_fp(log.opensslErrors);
             return false;
@@ -77,7 +92,7 @@ namespace taskD {
     }
 
     bool buildCsr(const string& keyPath, const string& domain, const string& csrPemPath,
-                  const string& csrDerPath, Output log) {
+                  const string& csrDerPath, Output log, const string& algorithm) {
         Bio kbio(BIO_new_file(keyPath.c_str(), "rb"), BIO_free_all);
         if (!kbio) {
             log.error << "ERROR: cannot open key file: " << keyPath << "\n";
@@ -87,6 +102,20 @@ namespace taskD {
         if (!key) {
             ERR_print_errors_fp(log.opensslErrors);
             return false;
+        }
+
+        if (!validAlgorithm(algorithm)) return false;
+        if (algorithm == "ed448") {
+            if (!EVP_PKEY_is_a(key.get(), "ED448")) return false;
+        } else if (algorithm == "rsa3072" || algorithm == "rsa4096") {
+            const int bits = algorithm == "rsa3072" ? 3072 : 4096;
+            if (!EVP_PKEY_is_a(key.get(), "RSA") || EVP_PKEY_get_bits(key.get()) != bits) return false;
+        } else {
+            char curve[80] = {};
+            const string expected = algorithm == "ecdsa256" ? "prime256v1" : "secp384r1";
+            if (!EVP_PKEY_is_a(key.get(), "EC") ||
+                !EVP_PKEY_get_group_name(key.get(), curve, sizeof curve, nullptr) || curve != expected)
+                return false;
         }
 
         Req req(X509_REQ_new(), X509_REQ_free);
@@ -121,8 +150,9 @@ namespace taskD {
             return false;
         }
 
-        // Tu ky CSR bang SHA-384 (chung minh so huu khoa rieng - proof of possession).
-        if (X509_REQ_sign(req.get(), key.get(), EVP_sha384()) <= 0) {
+        // Ed448 tu xu ly buoc bam khi ky.
+        const EVP_MD* md = algorithm == "ed448" ? nullptr : EVP_sha384();
+        if (X509_REQ_sign(req.get(), key.get(), md) <= 0) {
             ERR_print_errors_fp(log.opensslErrors);
             return false;
         }
@@ -229,33 +259,34 @@ namespace taskD {
         return true;
     }
 
-    int generateKey(const string& outDir, Output log) {
+    int generateKey(const string& outDir, Output log, const string& algorithm) {
         error_code ec;
-        if (outDir.empty()) return ST_USAGE;
+        if (outDir.empty() || !validAlgorithm(algorithm)) return ST_USAGE;
         filesystem::create_directories(filesystem::u8path(outDir), ec);
         if (ec) return ST_IO;
-        const string keyPath = outDir + "/server-ecdsa384.key";
+        const string keyPath = outDir + "/server-" + algorithm + ".key";
         if (fileExists(keyPath)) return ST_IO;
-        if (!genKeyFile(keyPath, log)) return ST_INTERNAL;
-        log.info << "Key written: " << keyPath << "  (ECDSA P-384, PEM)\n";
+        if (!genKeyFile(keyPath, log, algorithm)) return ST_INTERNAL;
+        log.info << "Key written: " << keyPath << "  (" << algorithm << ", PEM)\n";
         return ST_OK;
     }
 
-    int generateCsr(const string& outDir, const string& domain, Output log) {
+    int generateCsr(const string& outDir, const string& domain, Output log, const string& algorithm) {
+        if (!validAlgorithm(algorithm)) return ST_USAGE;
         if (outDir.empty() || domain.empty() || domain.size() > 64 || domain.rfind("www.", 0) == 0 ||
             domain.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") != string::npos ||
             domain.front() == '.' || domain.back() == '.' || domain.find("..") != string::npos) {
             log.error << "ERROR: invalid domain or output directory, omit 'www.'\n";
             return ST_USAGE;
         }
-        const string keyPath = outDir + "/server-ecdsa384.key";
+        const string keyPath = outDir + "/server-" + algorithm + ".key";
         if (!fileExists(keyPath)) {
             log.error << "ERROR: missing " << keyPath << " (run gen-key first)\n";
             return ST_IO;
         }
         const string pemPath = outDir + "/server.csr";
         const string derPath = outDir + "/server.der";
-        if (!buildCsr(keyPath, domain, pemPath, derPath, log)) return ST_INTERNAL;
+        if (!buildCsr(keyPath, domain, pemPath, derPath, log, algorithm)) return ST_INTERNAL;
         log.info << "CSR written: " << pemPath << "  (PEM, paste this into ZeroSSL)\n"
              << "             " << derPath << "  (DER, used for the CNAME hashes)\n";
         return ST_OK;

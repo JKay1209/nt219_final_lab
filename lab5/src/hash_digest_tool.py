@@ -1,10 +1,53 @@
 """Run with Python 3 and PyQt6 after building hash_digest_core."""
+import hashlib
 import sys
 from pathlib import Path
 
 from PyQt6 import uic
 from PyQt6.QtCore import QThread
+from PyQt6.QtGui import QFontDatabase
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMessageBox
+
+_THIS_DIR = Path(__file__).resolve().parent
+for _candidate in (_THIS_DIR, *_THIS_DIR.parents[:4]):
+    if str(_candidate) not in sys.path:
+        sys.path.insert(0, str(_candidate))
+
+_HASHCLASH_IMPORT_ERROR = ""
+try:
+    from lab5.src.md5collision_demo import generate_collision, verify_collision
+except ImportError as exc_pkg:
+    try:
+        from md5collision_demo import generate_collision, verify_collision
+    except ImportError as exc_local:
+        generate_collision = None
+        verify_collision = None
+        _HASHCLASH_IMPORT_ERROR = f"{exc_pkg} | {exc_local}"
+
+
+def compare_files(first, second):
+    md5 = [hashlib.md5(usedforsecurity=False) for _ in range(2)]
+    sha256 = [hashlib.sha256(), hashlib.sha256()]
+    identical = True
+    with open(first, "rb") as a, open(second, "rb") as b:
+        while True:
+            blocks = a.read(65536), b.read(65536)
+            if not any(blocks):
+                break
+            if blocks[0] != blocks[1]:
+                identical = False
+            for i, block in enumerate(blocks):
+                md5[i].update(block)
+                sha256[i].update(block)
+    lines = ["Nội dung giống nhau." if identical else "Nội dung khác nhau."]
+    for i in range(2):
+        lines.extend([
+            "",
+            f"Tệp {i + 1}",
+            f"MD5     {md5[i].hexdigest()}",
+            f"SHA-256 {sha256[i].hexdigest()}",
+        ])
+    return "\n".join(lines)
 
 
 class Worker(QThread):
@@ -23,8 +66,7 @@ class Worker(QThread):
 
 
 def feedback(label, message="", error=False):
-    label.setStyleSheet("color: #ad3041" if error else "color: #006b61")
-    label.setText(message)
+    label.setText(f"Lỗi: {message}" if error else message)
 
 
 class DigestWindow(QMainWindow):
@@ -34,7 +76,14 @@ class DigestWindow(QMainWindow):
         self.core = core
         self.job = None
         self.hex_value = ""
-        self.engine.setText(core.openssl_version())
+        self.collision_pair = None
+        self.statusbar.showMessage(core.openssl_version())
+
+        fixed_font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+        self.result.setFont(fixed_font)
+        self.report.setFont(fixed_font)
+        self.collisionReport.setFont(fixed_font)
+
         self.algorithm.addItems(core.list_algs())
         if not self.algorithm.count():
             raise RuntimeError("OpenSSL không cung cấp thuật toán phù hợp.")
@@ -49,10 +98,27 @@ class DigestWindow(QMainWindow):
         self.calculate.clicked.connect(self.calculate_digest)
         self.copyResult.clicked.connect(self.copy_digest)
         self.saveResult.clicked.connect(self.save_digest)
+
         self.expected.setMaxLength(core.NT_MAX_XOF * 2 + 1024)
         self.expected.textChanged.connect(self.compare)
-        self.runCheck.clicked.connect(lambda: self.start_test(core.check_hashes))
-        self.runBench.clicked.connect(lambda: self.start_test(core.benchmark))
+
+        self.browseFirst.clicked.connect(lambda: self.pick(self.firstFile))
+        self.browseSecond.clicked.connect(lambda: self.pick(self.secondFile))
+        for field in (self.firstFile, self.secondFile):
+            field.textChanged.connect(self.report.clear)
+            field.textChanged.connect(self.compareStatus.clear)
+        self.compareButton.clicked.connect(self.start_comparison)
+
+        for title, code in [
+            ("ECDSA P-384", "ecdsa384"),
+            ("ECDSA P-256", "ecdsa256"),
+            ("RSA-3072", "rsa3072"),
+            ("RSA-4096", "rsa4096"),
+            ("Ed448", "ed448"),
+        ]:
+            self.keyAlgorithm.addItem(title, code)
+        self.keyAlgorithm.currentIndexChanged.connect(self.update_key_hint)
+        self.update_key_hint()
         self.browseFolder.clicked.connect(lambda: self.pick(self.folder, True))
         self.browseCsr.clicked.connect(lambda: self.pick(self.csrPath))
         self.makeKey.clicked.connect(lambda: self.pki("key"))
@@ -60,11 +126,29 @@ class DigestWindow(QMainWindow):
         self.verify.clicked.connect(lambda: self.pki("verify"))
         for field in (self.folder, self.domain, self.csrPath):
             field.textChanged.connect(self.pkiStatus.clear)
+
+        self.browseCollisionDir.clicked.connect(lambda: self.pick(self.collisionOutDir, True))
+        self.generateCollisionBtn.clicked.connect(self.start_collision)
+        self.verifyCollisionBtn.clicked.connect(self.verify_existing_collision)
+        self.sendToCompareBtn.clicked.connect(self.open_collision_in_compare)
+        self.verifyCollisionBtn.setEnabled(False)
+        self.sendToCompareBtn.setEnabled(False)
+        if generate_collision is None or verify_collision is None:
+            self.generateCollisionBtn.setEnabled(False)
+            feedback(
+                self.collisionStatus,
+                f"Không nạp được md5collision_demo: {_HASHCLASH_IMPORT_ERROR}",
+                True,
+            )
+
         self.refresh()
 
     def pick(self, field, directory=False):
-        path = (QFileDialog.getExistingDirectory(self, "Chọn thư mục") if directory
-                else QFileDialog.getOpenFileName(self, "Chọn tệp")[0])
+        path = (
+            QFileDialog.getExistingDirectory(self, "Chọn thư mục")
+            if directory
+            else QFileDialog.getOpenFileName(self, "Chọn tệp")[0]
+        )
         if path:
             field.setText(path)
 
@@ -78,11 +162,15 @@ class DigestWindow(QMainWindow):
         mode = self.mode.currentIndex()
         self.fileRow.setVisible(mode == 2)
         self.message.setVisible(mode != 2)
-        self.message.setPlaceholderText("Ví dụ 61 62 63" if mode == 1 else "Nhập văn bản hoặc để trống để băm chuỗi rỗng")
-        self.length.setEnabled(bool(self.core.alg_flags(self.algorithm.currentText()) & self.core.NT_ALG_XOF))
+        self.message.setPlaceholderText(
+            "Ví dụ 61 62 63" if mode == 1 else "Nhập văn bản hoặc để trống để băm chuỗi rỗng"
+        )
+        self.length.setEnabled(
+            bool(self.core.alg_flags(self.algorithm.currentText()) & self.core.NT_ALG_XOF)
+        )
         self.count.setText("Đọc theo từng khối" if mode == 2 else "")
         self.result.clear()
-        self.resultLabel.setText("Mã băm · Hex")
+        self.resultGroup.setTitle("Mã băm (hex)")
         self.hex_value = ""
         self.copyResult.setEnabled(False)
         self.saveResult.setEnabled(False)
@@ -107,7 +195,13 @@ class DigestWindow(QMainWindow):
                 return
             self.count.setText(f"{len(data):,} byte")
         feedback(self.status, "Đang tính mã băm…")
-        self.start_job(self.show_digest, function, self.algorithm.currentText(), data, self.length.value())
+        self.start_job(
+            self.show_digest,
+            function,
+            self.algorithm.currentText(),
+            data,
+            self.length.value(),
+        )
 
     def start_job(self, on_done, function, *args):
         self.tabs.setEnabled(False)
@@ -121,25 +215,31 @@ class DigestWindow(QMainWindow):
         self.tabs.setEnabled(True)
         self.on_done(job)
 
-    def start_test(self, function):
-        feedback(self.testStatus, "Đang chạy…")
-        self.start_job(self.show_test, function)
-
-    def show_test(self, job):
-        if job.error:
-            feedback(self.testStatus, job.error, True)
+    def start_comparison(self):
+        self.report.clear()
+        first, second = self.firstFile.text(), self.secondFile.text()
+        if not Path(first).is_file() or not Path(second).is_file():
+            feedback(self.compareStatus, "Hãy chọn hai tệp có thể đọc.", True)
             return
-        self.report.appendPlainText(job.value + "\n")
-        feedback(self.testStatus, "Đã hoàn tất.")
+        feedback(self.compareStatus, "Đang so sánh…")
+        self.start_job(self.show_comparison, compare_files, first, second)
+
+    def show_comparison(self, job):
+        if job.error:
+            feedback(self.compareStatus, job.error, True)
+            return
+        self.report.setPlainText(job.value)
+        self.compareStatus.clear()
 
     def show_digest(self, job):
         if job.error:
             feedback(self.status, "Không tính được mã băm. Kiểm tra dữ liệu và quyền đọc tệp.", True)
             return
         self.hex_value = job.value.hex()
-        self.resultLabel.setText(f"Mã băm · Hex · {len(job.value):,} byte")
-        # Bound line length when displaying long SHAKE outputs.
-        self.result.setPlainText("\n".join(self.hex_value[i:i + 256] for i in range(0, len(self.hex_value), 256)))
+        self.resultGroup.setTitle(f"Mã băm (hex) - {len(job.value):,} byte")
+        self.result.setPlainText(
+            "\n".join(self.hex_value[i:i + 256] for i in range(0, len(self.hex_value), 256))
+        )
         self.copyResult.setEnabled(True)
         self.saveResult.setEnabled(True)
         self.compare()
@@ -155,7 +255,7 @@ class DigestWindow(QMainWindow):
         elif expected == self.hex_value:
             feedback(self.status, "Hai mã băm trùng khớp.")
         else:
-            feedback(self.status, "Hai mã băm khác nhau.", True)
+            feedback(self.status, "Hai mã băm khác nhau.")
 
     def copy_digest(self):
         QApplication.clipboard().setText(self.hex_value)
@@ -167,7 +267,10 @@ class DigestWindow(QMainWindow):
         if not path:
             return
         try:
-            if self.mode.currentIndex() == 2 and Path(path).resolve() == Path(self.filePath.text()).resolve():
+            if (
+                self.mode.currentIndex() == 2
+                and Path(path).resolve() == Path(self.filePath.text()).resolve()
+            ):
                 raise ValueError("Hãy chọn tệp khác với tệp đầu vào.")
             Path(path).write_bytes(bytes.fromhex(self.hex_value))
             feedback(self.status, "Đã lưu mã băm dạng nhị phân.")
@@ -176,11 +279,28 @@ class DigestWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self.job is not None:
-            label = self.testStatus if self.tabs.currentWidget() == self.testPage else self.status
+            current = self.tabs.currentWidget()
+            if current == self.comparePage:
+                label = self.compareStatus
+            elif current == self.pkiPage:
+                label = self.pkiStatus
+            elif current == self.collisionPage:
+                label = self.collisionStatus
+            else:
+                label = self.status
             feedback(label, "Chờ tác vụ hoàn tất trước khi đóng cửa sổ.")
             event.ignore()
         else:
             super().closeEvent(event)
+
+    def update_key_hint(self):
+        self.pkiStatus.clear()
+
+    def key_done(self, job):
+        if job.error:
+            feedback(self.pkiStatus, job.error, True)
+        else:
+            feedback(self.pkiStatus, f"Đã tạo server-{self.keyAlgorithm.currentData()}.key.")
 
     def pki(self, action):
         try:
@@ -191,25 +311,104 @@ class DigestWindow(QMainWindow):
             if not self.folder.text().strip():
                 raise ValueError("Hãy chọn thư mục chứa khóa.")
             folder = Path(self.folder.text())
+            algorithm = self.keyAlgorithm.currentData()
             if action == "key":
-                self.core.generate_key(folder)
-                feedback(self.pkiStatus, "Đã tạo server-ecdsa384.key.")
+                if not hasattr(self.core, "generate_key"):
+                    raise AttributeError("taskB_ctypes thiếu hàm generate_key.")
+                folder.mkdir(parents=True, exist_ok=True)
+                feedback(self.pkiStatus, "Đang tạo khóa…")
+                self.start_job(self.key_done, self.core.generate_key, folder, algorithm)
                 return
             pem = folder / "server.csr"
             if pem.exists() or (folder / "server.der").exists():
-                answer = QMessageBox.question(self, "Ghi đè CSR", "Thay server.csr và server.der hiện có?")
+                answer = QMessageBox.question(
+                    self, "Ghi đè CSR", "Thay server.csr và server.der hiện có?"
+                )
                 if answer != QMessageBox.StandardButton.Yes:
                     return
-            self.core.generate_csr(folder, self.domain.text().strip())
+            self.core.generate_csr(folder, self.domain.text().strip(), algorithm)
             self.csrPath.setText(str(pem))
             feedback(self.pkiStatus, "Đã tạo server.csr và server.der.")
-        except (OSError, ValueError) as exc:
+        except (OSError, AttributeError, ValueError) as exc:
             feedback(self.pkiStatus, str(exc), True)
+
+    def _run_collision_pair(self, out_dir: str):
+        m1, m2 = generate_collision(out_dir)
+        p1, p2 = Path(m1), Path(m2)
+        b1, b2 = p1.read_bytes(), p2.read_bytes()
+        md5_1 = hashlib.md5(b1, usedforsecurity=False).hexdigest()
+        md5_2 = hashlib.md5(b2, usedforsecurity=False).hexdigest()
+        sha_1 = hashlib.sha256(b1).hexdigest()
+        sha_2 = hashlib.sha256(b2).hexdigest()
+        ok = verify_collision(m1, m2)
+        lines = [
+            f"Trạng thái : {'HỢP LỆ (MD5 trùng, nội dung khác)' if ok else 'KHÔNG KHỚP'}",
+            f"msg1       : {m1} ({len(b1):,} byte)",
+            f"  MD5      : {md5_1}",
+            f"  SHA-256  : {sha_1}",
+            f"msg2       : {m2} ({len(b2):,} byte)",
+            f"  MD5      : {md5_2}",
+            f"  SHA-256  : {sha_2}",
+        ]
+        return (m1, m2), "\n".join(lines)
+
+    def start_collision(self):
+        if generate_collision is None or verify_collision is None:
+            feedback(
+                self.collisionStatus,
+                f"Không nạp được md5collision_demo: {_HASHCLASH_IMPORT_ERROR}",
+                True,
+            )
+            return
+        raw_dir = self.collisionOutDir.text().strip() or "outputs/md5_demo"
+        out_path = Path(raw_dir)
+        if not out_path.is_absolute():
+            out_path = _THIS_DIR.parent / out_path
+        self.collisionReport.clear()
+        self.verifyCollisionBtn.setEnabled(False)
+        self.sendToCompareBtn.setEnabled(False)
+        feedback(self.collisionStatus, "Đang chạy md5_fastcoll (tối đa 120s)…")
+        self.start_job(self.show_collision, self._run_collision_pair, str(out_path))
+
+    def show_collision(self, job):
+        if job.error:
+            feedback(self.collisionStatus, job.error, True)
+            return
+        self.collision_pair, report = job.value
+        self.collisionReport.setPlainText(report)
+        self.verifyCollisionBtn.setEnabled(True)
+        self.sendToCompareBtn.setEnabled(True)
+        feedback(self.collisionStatus, "Đã sinh và kiểm chứng cặp va chạm MD5.")
+
+    def verify_existing_collision(self):
+        raw_dir = self.collisionOutDir.text().strip() or "outputs/md5_demo"
+        out_dir = Path(raw_dir)
+        if not out_dir.is_absolute():
+            out_dir = _THIS_DIR.parent / out_dir
+        m1, m2 = out_dir / "msg1.bin", out_dir / "msg2.bin"
+        if not (m1.is_file() and m2.is_file()):
+            feedback(self.collisionStatus, "Chưa có msg1.bin hoặc msg2.bin trong thư mục.", True)
+            return
+        ok = verify_collision(str(m1), str(m2))
+        self.collision_pair = (str(m1), str(m2))
+        self.sendToCompareBtn.setEnabled(True)
+        feedback(
+            self.collisionStatus,
+            "Va chạm hợp lệ: cùng MD5, khác nội dung." if ok else "Không đạt điều kiện va chạm.",
+            not ok,
+        )
+
+    def open_collision_in_compare(self):
+        if not self.collision_pair:
+            return
+        self.firstFile.setText(self.collision_pair[0])
+        self.secondFile.setText(self.collision_pair[1])
+        self.tabs.setCurrentWidget(self.comparePage)
+        self.start_comparison()
 
 
 def main():
     app = QApplication(sys.argv)
-    app.setStyle("Fusion")
     try:
         import taskB_ctypes
         window = DigestWindow(taskB_ctypes)
