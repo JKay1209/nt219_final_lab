@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -34,140 +35,139 @@ using Bytes = vector<unsigned char>;
 // ======================== Big: integers of any size ========================================
 inline BN_CTX *bn_ctx() { thread_local BN_CTX *c = BN_CTX_new(); return c; }
 
-class Big {
-    public:
-        BIGNUM *b;
-        Big() : b(BN_new()) {}
-        Big(unsigned long w) : b(BN_new()) { 
-            BN_set_word(b, w); 
-        }
-        Big(const Big &o) : b(BN_dup(o.b)) {}
-        Big &operator=(const Big &o) { 
-            if (this != &o) 
-                BN_copy(b, o.b); 
-            return *this; 
-        }
-        ~Big() { BN_free(b); }
+struct Big {
+    BIGNUM *b;
+    Big() : b(BN_new()) {}
+    Big(unsigned long w) : b(BN_new()) { 
+        BN_set_word(b, w); 
+    }
+    Big(const Big &o) : b(BN_dup(o.b)) {}
+    Big &operator=(const Big &o) { 
+        if (this != &o) 
+            BN_copy(b, o.b); 
+        return *this; 
+    }
+    ~Big() { BN_free(b); }
 
-        static Big hex2bn(const string &h) { 
-            Big r; 
-            BN_hex2bn(&r.b, h.c_str()); 
-            return r; 
-        }
+    static Big hex2bn(const string &h) { 
+        Big r; 
+        BN_hex2bn(&r.b, h.c_str()); 
+        return r; 
+    }
 
-        static Big Bytes2BN(const Bytes &v) { // OS2IP
-            Big r; 
-            BN_bin2bn(v.data(), (int)v.size(), r.b); 
-            return r; 
-        } 
+    static Big Bytes2BN(const Bytes &v) { // OS2IP
+        Big r; 
+        BN_bin2bn(v.data(), (int)v.size(), r.b); 
+        return r; 
+    } 
 
-        Bytes BN2Bytes(size_t len) const {  // I2OSP
-            Bytes v(len); 
-            BN_bn2binpad(b, v.data(), (int)len); 
-            return v; 
-        }
+    Bytes BN2Bytes(size_t len) const {  // I2OSP
+        Bytes v(len); 
+        BN_bn2binpad(b, v.data(), (int)len); 
+        return v; 
+    }
 
-        string BN2Dec() const { 
-            char *s = BN_bn2dec(b); 
-            string r(s); 
-            OPENSSL_free(s); 
-            return r; 
-        }
+    string BN2Dec() const { 
+        char *s = BN_bn2dec(b); 
+        string r(s); 
+        OPENSSL_free(s); 
+        return r; 
+    }
 
-        string BN2Hex() const { 
-            char *s = BN_bn2hex(b); 
-            string r(s); 
-            OPENSSL_free(s); 
-            return r; 
-        }
+    string BN2Hex() const { 
+        char *s = BN_bn2hex(b); 
+        string r(s); 
+        OPENSSL_free(s); 
+        return r; 
+    }
 
-        int bits() const { return BN_num_bits(b); }
-        bool bit(int i) const { return BN_is_bit_set(b, i); }
-        bool is_zero() const { return BN_is_zero(b); }
+    int bits() const { return BN_num_bits(b); }
+    bool bit(int i) const { return BN_is_bit_set(b, i); }
+    bool is_zero() const { return BN_is_zero(b); }
 
-        friend Big operator+(const Big &x, const Big &y) { 
-            Big r;
-            BN_add(r.b, x.b, y.b); 
-            return r; 
-        }
+    friend Big operator+(const Big &x, const Big &y) { 
+        Big r;
+        BN_add(r.b, x.b, y.b); 
+        return r; 
+    }
 
-        friend Big operator-(const Big &x, const Big &y) { 
-            Big r; 
-            BN_sub(r.b, x.b, y.b); 
-            return r; 
-        }
+    friend Big operator-(const Big &x, const Big &y) { 
+        Big r; 
+        BN_sub(r.b, x.b, y.b); 
+        return r; 
+    }
 
-        friend Big operator*(const Big &x, const Big &y) { 
-            Big r; 
-            BN_mul(r.b, x.b, y.b, bn_ctx()); 
-            return r; 
-        }
-        friend Big operator/(const Big &x, const Big &y) { 
-            Big r; 
-            BN_div(r.b, nullptr, x.b, y.b, bn_ctx()); 
-            return r; 
-        }
-        friend Big operator%(const Big &x, const Big &y) { 
-            Big r; 
-            BN_nnmod(r.b, x.b, y.b, bn_ctx()); 
-            return r; 
-        } // in [0, y)
-        friend Big operator<<(const Big &x, int k) { 
-            Big r; 
-            BN_lshift(r.b, x.b, k); 
-            return r; 
-        }
-        friend Big operator>>(const Big &x, int k) { 
-            Big r; 
-            BN_rshift(r.b, x.b, k); 
-            return r; 
-        }
+    friend Big operator*(const Big &x, const Big &y) { 
+        Big r; 
+        BN_mul(r.b, x.b, y.b, bn_ctx()); 
+        return r; 
+    }
+    friend Big operator/(const Big &x, const Big &y) { 
+        Big r; 
+        BN_div(r.b, nullptr, x.b, y.b, bn_ctx()); 
+        return r; 
+    }
+    friend Big operator%(const Big &x, const Big &y) { 
+        Big r; 
+        BN_nnmod(r.b, x.b, y.b, bn_ctx()); 
+        return r; 
+    } // in [0, y)
+    friend Big operator<<(const Big &x, int k) { 
+        Big r; 
+        BN_lshift(r.b, x.b, k); 
+        return r; 
+    }
+    friend Big operator>>(const Big &x, int k) { 
+        Big r; 
+        BN_rshift(r.b, x.b, k); 
+        return r; 
+    }
 
-        friend bool operator==(const Big &x, const Big &y) { 
-            return BN_cmp(x.b, y.b) == 0; 
-        }
+    friend bool operator==(const Big &x, const Big &y) { 
+        return BN_cmp(x.b, y.b) == 0; 
+    }
 
-        friend bool operator!=(const Big &x, const Big &y) { 
-            return BN_cmp(x.b, y.b) != 0; 
-        }
+    friend bool operator!=(const Big &x, const Big &y) { 
+        return BN_cmp(x.b, y.b) != 0; 
+    }
 
-        friend bool operator<(const Big &x, const Big &y) { 
-            return BN_cmp(x.b, y.b) < 0; 
-        }
+    friend bool operator<(const Big &x, const Big &y) { 
+        return BN_cmp(x.b, y.b) < 0; 
+    }
 
-        friend bool operator>=(const Big &x, const Big &y) { 
-            return BN_cmp(x.b, y.b) >= 0; 
-        }
+    friend bool operator>=(const Big &x, const Big &y) { 
+        return BN_cmp(x.b, y.b) >= 0; 
+    }
 
-        Big powm(const Big &e, const Big &n) const { // b^e mod n
-            Big r; 
-            BN_mod_exp(r.b, b, e.b, n.b, bn_ctx()); 
-            return r; 
-        } 
+    Big powm(const Big &e, const Big &n) const { // b^e mod n
+        Big r; 
+        BN_mod_exp(r.b, b, e.b, n.b, bn_ctx()); 
+        return r; 
+    } 
 
-        Big inv(const Big &n) const { // b^-1 mod n
-            Big r; 
-            BN_mod_inverse(r.b, b, n.b, bn_ctx()); 
-            return r; 
-        } 
+    Big inv(const Big &n) const { // b^-1 mod n
+        Big r; 
+        BN_mod_inverse(r.b, b, n.b, bn_ctx()); 
+        return r; 
+    } 
 
-        static Big gcd(const Big &x, const Big &y) { 
-            Big r; 
-            BN_gcd(r.b, x.b, y.b, bn_ctx()); 
-            return r; 
-        }
+    static Big gcd(const Big &x, const Big &y) { 
+        Big r; 
+        BN_gcd(r.b, x.b, y.b, bn_ctx()); 
+        return r; 
+    }
 
-        static Big random_bits(int bits) { 
-            Big r;
-            BN_rand(r.b, bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY); 
-            return r; 
-        }
+    static Big random_bits(int bits) { 
+        Big r;
+        BN_rand(r.b, bits, BN_RAND_TOP_ANY, BN_RAND_BOTTOM_ANY); 
+        return r; 
+    }
 
-        static Big random_below(const Big &n) {  // [0, n)
-            Big r; 
-            BN_rand_range(r.b, n.b); 
-            return r; 
-        } 
+    static Big random_below(const Big &n) {  // [0, n)
+        Big r; 
+        BN_rand_range(r.b, n.b); 
+        return r; 
+    } 
 };
 
 // A0: square-and-multiply for the numerical example, not for private keys.
@@ -283,10 +283,11 @@ inline Bytes H(const char *alg, const Bytes &in) { // fixed-length hash: "SHA256
 inline Bytes XOF(const char *alg, const Bytes &in, size_t outlen) { // "SHAKE128" / "SHAKE256", any length
     Bytes out(outlen);
     EVP_MD_CTX *c = EVP_MD_CTX_new();
-    EVP_DigestInit_ex(c, EVP_get_digestbyname(alg), nullptr);
-    EVP_DigestUpdate(c, in.data(), in.size());
-    EVP_DigestFinalXOF(c, out.data(), outlen);
+    bool ok = c && EVP_DigestInit_ex(c, EVP_get_digestbyname(alg), nullptr) == 1
+              && EVP_DigestUpdate(c, in.data(), in.size()) == 1
+              && EVP_DigestFinalXOF(c, out.data(), outlen) == 1;
     EVP_MD_CTX_free(c);
+    if (!ok) throw runtime_error("SHAKE failed");
     return out;
 }
 

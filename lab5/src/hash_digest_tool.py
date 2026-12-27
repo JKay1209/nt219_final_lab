@@ -1,4 +1,3 @@
-"""Run with Python 3 and PyQt6 after building hash_digest_core."""
 import hashlib
 import sys
 from pathlib import Path
@@ -24,10 +23,31 @@ except ImportError as exc_pkg:
         verify_collision = None
         _HASHCLASH_IMPORT_ERROR = f"{exc_pkg} | {exc_local}"
 
+MAX_HEXDUMP_BYTES = 65536
+
+
+def format_hexdump(data: bytes, max_bytes: int = MAX_HEXDUMP_BYTES) -> list[str]:
+    total = len(data)
+    view = memoryview(data)[:max_bytes]
+    lines = []
+    for offset in range(0, len(view), 16):
+        chunk = view[offset:offset + 16]
+        left = " ".join(f"{b:02x}" for b in chunk[:8])
+        right = " ".join(f"{b:02x}" for b in chunk[8:])
+        hex_col = f"{left:<23}  {right:<23}" if len(chunk) > 8 else f"{left:<23}"
+        ascii_col = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+        lines.append(f"{offset:08x}  {hex_col:<48}  |{ascii_col}|")
+    if total > max_bytes:
+        lines.append(f"... (đã cắt bớt, chỉ hiển thị {max_bytes:,}/{total:,} byte)")
+    if not lines:
+        lines.append("(tệp rỗng)")
+    return lines
+
 
 def compare_files(first, second):
     md5 = [hashlib.md5(usedforsecurity=False) for _ in range(2)]
     sha256 = [hashlib.sha256(), hashlib.sha256()]
+    buffers = [bytearray(), bytearray()]
     identical = True
     with open(first, "rb") as a, open(second, "rb") as b:
         while True:
@@ -39,6 +59,9 @@ def compare_files(first, second):
             for i, block in enumerate(blocks):
                 md5[i].update(block)
                 sha256[i].update(block)
+                if len(buffers[i]) < MAX_HEXDUMP_BYTES and block:
+                    buffers[i].extend(block[: MAX_HEXDUMP_BYTES - len(buffers[i])])
+
     lines = ["Nội dung giống nhau." if identical else "Nội dung khác nhau."]
     for i in range(2):
         lines.extend([
@@ -47,6 +70,18 @@ def compare_files(first, second):
             f"MD5     {md5[i].hexdigest()}",
             f"SHA-256 {sha256[i].hexdigest()}",
         ])
+
+    paths = (first, second)
+    for i in range(2):
+        size = Path(paths[i]).stat().st_size
+        lines.extend([
+            "",
+            f"=== Hexdump Tệp {i + 1}: {paths[i]} ({size:,} byte) ===",
+            *format_hexdump(bytes(buffers[i])),
+        ])
+        if size > MAX_HEXDUMP_BYTES:
+            lines[-1] = f"... (đã cắt bớt, chỉ hiển thị {MAX_HEXDUMP_BYTES:,}/{size:,} byte)"
+
     return "\n".join(lines)
 
 
@@ -332,25 +367,34 @@ class DigestWindow(QMainWindow):
         except (OSError, AttributeError, ValueError) as exc:
             feedback(self.pkiStatus, str(exc), True)
 
-    def _run_collision_pair(self, out_dir: str):
-        m1, m2 = generate_collision(out_dir)
+    def _format_collision_report(self, m1: str, m2: str, verified: bool) -> str:
         p1, p2 = Path(m1), Path(m2)
         b1, b2 = p1.read_bytes(), p2.read_bytes()
         md5_1 = hashlib.md5(b1, usedforsecurity=False).hexdigest()
         md5_2 = hashlib.md5(b2, usedforsecurity=False).hexdigest()
         sha_1 = hashlib.sha256(b1).hexdigest()
         sha_2 = hashlib.sha256(b2).hexdigest()
-        ok = verify_collision(m1, m2)
         lines = [
-            f"Trạng thái : {'HỢP LỆ (MD5 trùng, nội dung khác)' if ok else 'KHÔNG KHỚP'}",
+            f"Trạng thái : {'HỢP LỆ (MD5 trùng, nội dung khác)' if verified else 'KHÔNG KHỚP'}",
             f"msg1       : {m1} ({len(b1):,} byte)",
             f"  MD5      : {md5_1}",
             f"  SHA-256  : {sha_1}",
             f"msg2       : {m2} ({len(b2):,} byte)",
             f"  MD5      : {md5_2}",
             f"  SHA-256  : {sha_2}",
+            "",
+            f"=== Hexdump msg1 ({len(b1):,} byte) ===",
+            *format_hexdump(b1),
+            "",
+            f"=== Hexdump msg2 ({len(b2):,} byte) ===",
+            *format_hexdump(b2),
         ]
-        return (m1, m2), "\n".join(lines)
+        return "\n".join(lines)
+
+    def _run_collision_pair(self, out_dir: str):
+        m1, m2 = generate_collision(out_dir)
+        ok = verify_collision(m1, m2)
+        return (m1, m2), self._format_collision_report(m1, m2, ok)
 
     def start_collision(self):
         if generate_collision is None or verify_collision is None:
@@ -391,6 +435,9 @@ class DigestWindow(QMainWindow):
             return
         ok = verify_collision(str(m1), str(m2))
         self.collision_pair = (str(m1), str(m2))
+        self.collisionReport.setPlainText(
+            self._format_collision_report(str(m1), str(m2), ok)
+        )
         self.sendToCompareBtn.setEnabled(True)
         feedback(
             self.collisionStatus,

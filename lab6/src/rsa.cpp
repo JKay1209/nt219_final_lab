@@ -447,7 +447,26 @@ NT_API int nt_rsa_verify(const char *pad, const char *key_txt, const unsigned ch
     catch (...) { return 0; }
 }
 
+// Task E: E2, E3
+// Khong nhan tham so dau vao. Tu sinh khoa rieng va in ket qua ra stdout.
+NT_API int nt_rsa_attack_crt_fault(void) {
+    try {
+        rsadsa::attack_crt_fault();
+        return 1;
+    }
+    catch (...) { return 0; }
+}
+
+NT_API int nt_rsa_attack_bb06(void) {
+    try {
+        rsadsa::attack_bb06();
+        return 1;
+    }
+    catch (...) { return 0; }
+}
+
 #endif
+
 
 #if defined(NT_BUILD_EXE)
 
@@ -497,8 +516,17 @@ int rsadsa::run_cli(int argc, char **argv) {
         return ok ? 0 : 1;
     }
 
+    if (cmd == "crt-fault" && argc == 2) {
+        attack_crt_fault();
+        return 0;
+    }
+    if (cmd == "bb06" && argc == 2) {
+        attack_bb06();
+        return 0;
+    }
+
     fputs("usage: rsa_scratch selftest | keygen BITS KEY.txt | sign pkcs1|pss|pss32 KEY.txt msg sig"
-          " | verify pkcs1|pss KEY.txt msg sig\n", stderr);
+          " | verify pkcs1|pss KEY.txt msg sig | crt-fault | bb06\n", stderr);
     return 2;
 }
 

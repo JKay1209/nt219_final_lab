@@ -1,50 +1,48 @@
+#pragma once
 #include "shared.hpp"
 
-using namespace std;
-
-// ===================================================================================
-// Core math 
-// ===================================================================================
-
 namespace ecdsa {
-
-    // --------- X25519 -> Wei25519 & P-384 ---------
-    static Curve wei25519();
-    static Curve p384();
-    static Curve curveByName(const string &name);
-
-    // --------- hash -> integer, RFC 6979 nonce ---------
-    static Big bits2int(const Curve &C, const Bytes &b);
-
-    static Big rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *hash);
-
-    // --------- ECDSA ---------
     struct Sig { Big r, s; };
 
-    static Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash, const Big *fixed_k = nullptr);
+    Curve wei25519();
+    Curve p384();
+    Curve curveByName(const string &name);
+    Big bits2int(const Curve &C, const Bytes &b);
+    Big rfc6979_k(const Curve &C, const Big &d, const Bytes &h1, const char *hash);
 
-    static bool verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &sg, const char *hash);
+    Sig sign(const Curve &C, const Big &d, const Bytes &msg, const char *hash);
+    bool verify(const Curve &C, const Point &Q, const Bytes &msg, const Sig &sg, const char *hash);
+    Bytes der_encode(const Sig &sg);
+    bool der_decode(const Bytes &der, Sig &sg);
 
-    static Bytes der_encode(const Sig &sg);
-    static bool der_decode(const Bytes &der, Sig &sg);
+    bool load_key(const string &path, Curve &C, Big &d, Point &Q, bool &hasPriv);
+    bool save_key(const string &path, const Curve &C, const Big *d, const Point &Q);
+    bool keygen(const string &curve, const string &path);
+    Bytes sign_file(const char *hash, const string &key, const Bytes &msg);
+    int verify_file(const char *hash, const string &key, const Bytes &msg, const Bytes &der);
+    int selftest();
+    int wei25519_check(const char *path);
 
-    // --------- key file I/O ---------
-    static bool load_key(const string &path, Curve &C, Big &d, Point &Q, bool &hasPriv);
-
-    static bool save_key(const string &path, const Curve &C, const Big *d, const Point &Q);
+    static void nonce_reuse_attack();
 }
 
-// ===================================================================================
-// DLL - extern "C" API
-// ===================================================================================
-#if defined(NT_BUILD_DLL)
 
+#if defined(NT_BUILD_DLL)
+// Key files use curve, d (private only), and the uncompressed point Q.
 NT_API int nt_ecdsa_keygen(const char *curve, const char *key_txt_out);
 
 NT_API int nt_ecdsa_sign(const char *hash, const char *key_txt, const unsigned char *msg, size_t len,
-                          unsigned char *sig, size_t *siglen);
+                         unsigned char *sig, size_t *siglen);
 
 NT_API int nt_ecdsa_verify(const char *hash, const char *key_txt, const unsigned char *msg, size_t len,
-                            const unsigned char *sig, size_t siglen);
+                           const unsigned char *sig, size_t siglen);
 
-#endif 
+NT_API int nt_nonce_reuse_attack();
+#endif
+
+
+#if defined(NT_BUILD_EXE)
+namespace ecdsa {
+    int run_cli(int argc, char **argv);
+}
+#endif

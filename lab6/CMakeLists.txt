@@ -15,6 +15,18 @@ endif()
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # =============================================================================
+# Output directories
+# =============================================================================
+# <build>/       executables
+# <build>/lib/   DLLs, shared objects, archives and import libraries
+# Generator expressions keep multi-config builds in the same directories.
+set(NT_LIB_DIR "${CMAKE_BINARY_DIR}/lib")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "$<1:${CMAKE_BINARY_DIR}>")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "$<1:${NT_LIB_DIR}>")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "$<1:${NT_LIB_DIR}>")
+set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
+
+# =============================================================================
 # Platform & Compiler Detection
 # =============================================================================
 if(WIN32)
@@ -30,110 +42,140 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 else()
     set(COMPILER_NAME "gcc")
 endif()
-
 message(STATUS "Platform: ${PLATFORM_NAME}, Compiler: ${COMPILER_NAME}")
 
 # =============================================================================
 # Find Dependencies
 # =============================================================================
-
-# Prefer the MinGW distribution with explicit EC groups and ML-DSA.
-# An explicit -DOPENSSL_ROOT_DIR always takes precedence.
-if(NOT OPENSSL_ROOT_DIR AND MINGW)
-    get_filename_component(compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
-    get_filename_component(prefix "${compiler_bin}" DIRECTORY)
-    if(EXISTS "${prefix}/include/openssl/evp.h")
-        set(OPENSSL_ROOT_DIR "${prefix}")
+# An explicit -DOPENSSL_ROOT_DIR takes precedence over the compiler default.
+if(NOT OPENSSL_ROOT_DIR)
+    if(WIN32)
+        set(_ossl_base "D:/UIT/NT219_MMH/libs/openssl-4.0.2")
+    else()
+        set(_ossl_base "$ENV{HOME}/NT219/libs/openssl")
     endif()
+    set(OPENSSL_ROOT_DIR "${_ossl_base}/${COMPILER_NAME}" CACHE PATH "OpenSSL root dir (per compiler)")
 endif()
-if(NOT OPENSSL_ROOT_DIR AND WIN32)
-    set(OPENSSL_ROOT_DIR "D:/UIT/NT219_MMH/libs/openssl-4.0.2/${COMPILER_NAME}")
+
+if(NOT IS_DIRECTORY "${OPENSSL_ROOT_DIR}")
+    message(FATAL_ERROR "OpenSSL (${COMPILER_NAME}) not found at ${OPENSSL_ROOT_DIR}. "
+                        "Pass -DOPENSSL_ROOT_DIR=<path to the ${COMPILER_NAME} build>")
 endif()
-find_package(OpenSSL 3.5 REQUIRED COMPONENTS Crypto)
+message(STATUS "OpenSSL root (${COMPILER_NAME}): ${OPENSSL_ROOT_DIR}")
+
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+find_package(Threads REQUIRED)
 
 # =============================================================================
 # Compiler Warning Flags
 # =============================================================================
 if(MSVC)
-    add_compile_options(/W4 /permissive- /utf-8)
+    set(NT_WARNINGS /W4 /permissive- /utf-8)
 else()
-    add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+    set(NT_WARNINGS -Wall -Wextra -Wpedantic -Werror)
 endif()
 
 # =============================================================================
 # Targets: choose exe/dll by macro
 # =============================================================================
-include_directories(${CMAKE_SOURCE_DIR}/include)
+set(NT_INC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+set(NT_SRC src/sig.cpp src/rsa.cpp src/ecdsa.cpp src/mldsa.cpp)
 
-function(nt_target src exe lib)
-    add_executable(${exe} src/${src})
-    target_compile_definitions(${exe} PRIVATE NT_BUILD_EXE)
+# Shared dependencies. Each source provides its own main or its C API.
+add_library(signature_modes INTERFACE)
+target_include_directories(signature_modes INTERFACE "${NT_INC}")
+target_link_libraries(signature_modes INTERFACE OpenSSL::Crypto Threads::Threads)
+target_compile_options(signature_modes INTERFACE ${NT_WARNINGS})
 
-    add_library(${lib} SHARED src/${src})
-    target_compile_definitions(${lib} PRIVATE NT_BUILD_DLL)
-    set_target_properties(${lib} PROPERTIES CXX_VISIBILITY_PRESET hidden)
-    if(WIN32)
-        set_target_properties(${lib} PROPERTIES PREFIX "") 
-    endif()
-
-    foreach(t ${exe} ${lib})
-        target_link_libraries(${t} PRIVATE OpenSSL::Crypto)
-        set_target_properties(${t} PROPERTIES
-            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-            LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-    endforeach()
+# --- EXE: core + main() ---
+function(nt_program target source)
+    add_executable(${target} ${source})
+    target_compile_definitions(${target} PRIVATE NT_BUILD_EXE)
+    target_link_libraries(${target} PRIVATE signature_modes)
 endfunction()
 
-nt_target(sig.cpp   ossl_sig      nt_sig)    # Task A: OpenSSL EVP (Version I)
-nt_target(rsa.cpp   rsa_scratch   nt_rsa)    # Task B: RSA signatures
-nt_target(ecdsa.cpp ecdsa_scratch nt_ecdsa)  # Task C, E1
-nt_target(mldsa.cpp mldsa_scratch nt_mldsa)  # Task D, E4
+nt_program(signature_tool src/signature_tool.cpp)
+nt_program(numdemo        src/numdemo.cpp)
+nt_program(ossl_sig       src/sig.cpp)
+nt_program(rsa_scratch    src/rsa.cpp)
+nt_program(ecdsa_scratch  src/ecdsa.cpp)
+nt_program(mldsa_scratch  src/mldsa.cpp)
 
-# Interactive application, separate from the reference CLI.
-add_executable(signature_tool src/signature_tool.cpp)
-target_compile_definitions(signature_tool PRIVATE NT_BUILD_EXE)
-target_link_libraries(signature_tool PRIVATE nt_sig OpenSSL::Crypto)
-set_target_properties(signature_tool PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-
-add_executable(numdemo src/numdemo.cpp)
-target_compile_definitions(numdemo PRIVATE NT_BUILD_EXE)
-target_link_libraries(numdemo PRIVATE OpenSSL::Crypto)
-set_target_properties(numdemo PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-add_custom_target(taskA DEPENDS ossl_sig nt_sig numdemo signature_tool)
-add_custom_target(taskB DEPENDS rsa_scratch nt_rsa ossl_sig nt_sig)
-
-if(WIN32)
-    get_filename_component(compiler_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
-    file(GLOB runtime_dlls "${OPENSSL_ROOT_DIR}/bin/libcrypto-*.dll")
-    if(MINGW)
-        file(GLOB mingw_dlls "${compiler_bin}/libgcc_s_*-1.dll"
-             "${compiler_bin}/libstdc++-6.dll" "${compiler_bin}/libwinpthread-1.dll")
-        list(APPEND runtime_dlls ${mingw_dlls})
-    endif()
-    foreach(target ossl_sig nt_sig numdemo signature_tool rsa_scratch nt_rsa)
-        if(TARGET ${target} AND runtime_dlls)
-            add_custom_command(TARGET ${target} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        ${runtime_dlls} "$<TARGET_FILE_DIR:${target}>" VERBATIM)
+# --- DLL / SO: core + C API (nt_*), no main() ---
+option(BUILD_DLL "Build the four shared libraries (.dll/.so)" ON)
+if(BUILD_DLL)
+    function(nt_library target source)
+        add_library(${target} SHARED ${source})
+        target_compile_definitions(${target} PRIVATE NT_BUILD_DLL)
+        target_link_libraries(${target} PRIVATE signature_modes)
+        set_target_properties(${target} PROPERTIES
+            CXX_VISIBILITY_PRESET hidden
+            VISIBILITY_INLINES_HIDDEN ON
+            RUNTIME_OUTPUT_DIRECTORY "$<1:${NT_LIB_DIR}>"
+        )
+        if(WIN32)
+            set_target_properties(${target} PROPERTIES PREFIX "")
         endif()
-    endforeach()
+    endfunction()
+
+    nt_library(nt_sig   src/sig.cpp)
+    nt_library(nt_rsa   src/rsa.cpp)
+    nt_library(nt_ecdsa src/ecdsa.cpp)
+    nt_library(nt_mldsa src/mldsa.cpp)
+else()
+    # The menu still needs the C API from sig.cpp when DLLs are disabled.
+    add_library(nt_sig OBJECT src/sig.cpp)
+    target_compile_definitions(nt_sig PRIVATE NT_BUILD_DLL)
+    target_link_libraries(nt_sig PRIVATE signature_modes)
+endif()
+target_link_libraries(signature_tool PRIVATE nt_sig)
+
+add_custom_target(taskA DEPENDS ossl_sig numdemo signature_tool)
+add_custom_target(taskB DEPENDS rsa_scratch ossl_sig)
+add_custom_target(taskC DEPENDS ecdsa_scratch ossl_sig numdemo)
+add_custom_target(taskD DEPENDS mldsa_scratch ossl_sig)
+if(BUILD_DLL)
+    add_dependencies(taskB nt_rsa nt_sig)
+    add_dependencies(taskC nt_ecdsa nt_sig)
+    add_dependencies(taskD nt_mldsa nt_sig)
 endif()
 
+# =============================================================================
+# Tests (Optional)
+# =============================================================================
+option(BUILD_TESTS "Build unit tests and CLI checks" ON)
 include(CTest)
-if(BUILD_TESTING)
+
+if(BUILD_TESTS AND BUILD_TESTING)
+    find_package(Catch2 3 QUIET)
+    if(NOT Catch2_FOUND)
+        include(FetchContent)
+        # Reuse the existing Catch2 checkout for offline builds.
+        set(local_catch "${CMAKE_CURRENT_SOURCE_DIR}/../lab5/build/window_gcc/_deps/catch2-src")
+        if(NOT FETCHCONTENT_SOURCE_DIR_CATCH2 AND EXISTS "${local_catch}/CMakeLists.txt")
+            set(FETCHCONTENT_SOURCE_DIR_CATCH2 "${local_catch}")
+        endif()
+        FetchContent_Declare(Catch2
+            GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+            GIT_TAG v3.5.3
+            GIT_SHALLOW TRUE
+        )
+        FetchContent_MakeAvailable(Catch2)
+    endif()
+
+    # Catch2 supplies main(). Compile the lab sources with their C API.
+    add_executable(test_core tests/test.cpp ${NT_SRC} ${app_manifest})
+    target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
+    target_link_libraries(test_core PRIVATE signature_modes Catch2::Catch2WithMain)
+
+    include(Catch)
+    catch_discover_tests(test_core TEST_PREFIX "core.")
+
     add_test(NAME taskA_numdemo COMMAND numdemo)
     add_test(NAME taskB_selftest COMMAND rsa_scratch selftest)
-    find_package(Python3 COMPONENTS Interpreter)
-    if(Python3_Interpreter_FOUND)
-        add_test(NAME taskB_interop COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/taskB.py"
-            "$<TARGET_FILE:rsa_scratch>" "$<TARGET_FILE:nt_rsa>"
-            "$<TARGET_FILE:ossl_sig>" "$<TARGET_FILE:nt_sig>")
-        add_test(NAME taskA_signatures COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/taskA.py" "$<TARGET_FILE:ossl_sig>" "$<TARGET_FILE:nt_sig>")
-        add_test(NAME signature_tool_menu COMMAND "${Python3_EXECUTABLE}"
-            "${CMAKE_CURRENT_SOURCE_DIR}/tests/signature_tool.py"
-            "$<TARGET_FILE:signature_tool>" "$<TARGET_FILE:ossl_sig>")
-    endif()
+    add_test(NAME taskC_selftest COMMAND ecdsa_scratch selftest)
+    foreach(level 44 65 87)
+        add_test(NAME taskD_selftest_${level} COMMAND mldsa_scratch selftest ${level})
+    endforeach()
+    add_test(NAME taskD_histogram COMMAND mldsa_scratch histogram)
 endif()

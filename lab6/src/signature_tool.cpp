@@ -1,4 +1,3 @@
-// Digital Signature Tool: interactive client of the Task A DLL.
 #include "sig.hpp"
 #include <iostream>
 

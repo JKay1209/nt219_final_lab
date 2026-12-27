@@ -33,6 +33,9 @@ namespace rsadsa {
     bool save_keypair(const string &dir_path, const RsaKey &k);
     RsaKey load_key(const char *path);
     int selftest();
+
+    static void attack_crt_fault();
+    static void attack_bb06();
 }
 
 #if defined(NT_BUILD_DLL)
@@ -44,9 +47,14 @@ NT_API int nt_rsa_sign(const char *pad, const char *key_txt, const unsigned char
 
 NT_API int nt_rsa_verify(const char *pad, const char *key_txt, const unsigned char *msg, size_t len,
                          const unsigned char *sig, size_t siglen);
+
+// Task E: E2, E3
+// Khong nhan tham so dau vao. Tu sinh khoa rieng va in ket qua ra stdout.
+NT_API int nt_rsa_attack_crt_fault(void);
+NT_API int nt_rsa_attack_bb06(void);
+                         
 #endif
 
-// ================================ EXE ===================================
 #if defined(NT_BUILD_EXE)
 namespace rsadsa {
     int run_cli(int argc, char **argv);
