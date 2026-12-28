@@ -1,7 +1,5 @@
 
 #!/usr/bin/env bash
-# build_ubuntu.sh - Build + test Lab 5 (Hash) on Linux/Kaggle.
-#
 # Usage:
 #   bash scripts/ubuntu/build_ubuntu.sh gcc
 #   bash scripts/ubuntu/build_ubuntu.sh clang
@@ -108,7 +106,7 @@ fi
 
 echo
 echo "================================================================================"
-echo "Building Lab 5 - Hash and PKI"
+echo "Building Lab 6 - SIGNATURE"
 echo "Compiler     : $COMPILER ($CXX)"
 echo "Build dir    : $BUILD_DIR"
 echo "OpenSSL root : $OPENSSL_ROOT_DIR"
@@ -143,7 +141,7 @@ echo "== 3/4 Test =="
 echo
 echo "== 4/4 Check executable =="
 
-EXE="$BUILD_DIR/hash_digest_tool"
+EXE="$BUILD_DIR/signature_tool"
 
 if [[ ! -x "$EXE" ]]; then
     echo "[ERROR] Executable not found: $EXE"

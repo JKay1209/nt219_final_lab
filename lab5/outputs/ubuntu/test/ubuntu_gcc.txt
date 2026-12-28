@@ -1,0 +1,33 @@
+Test project /home/jiakie/NT219/nt219_final_lab/lab5/build/ubuntu_gcc
+      Start  1: core.Task A - SHA-256 of abc
+ 1/14 Test  #1: core.Task A - SHA-256 of abc ..................................   Passed    0.01 sec
+      Start  2: core.Task A - SHA3-256 of abc
+ 2/14 Test  #2: core.Task A - SHA3-256 of abc .................................   Passed    0.01 sec
+      Start  3: core.Task A - SHAKE128 with 16 output bytes
+ 3/14 Test  #3: core.Task A - SHAKE128 with 16 output bytes ...................   Passed    0.01 sec
+      Start  4: core.Task A - reject unknown algorithms
+ 4/14 Test  #4: core.Task A - reject unknown algorithms .......................   Passed    0.01 sec
+      Start  5: core.Task A - streaming SHA-256 rejects updates after final
+ 5/14 Test  #5: core.Task A - streaming SHA-256 rejects updates after final ...   Passed    0.01 sec
+      Start  6: core.Task A - hash a binary file
+ 6/14 Test  #6: core.Task A - hash a binary file ..............................   Passed    0.01 sec
+      Start  7: core.Task A - C API for Task B
+ 7/14 Test  #7: core.Task A - C API for Task B ................................   Passed    0.01 sec
+      Start  8: core.Task B - SHA-256 from a buffer
+ 8/14 Test  #8: core.Task B - SHA-256 from a buffer ...........................   Passed    0.01 sec
+      Start  9: core.Task B - SHA-256 from a file
+ 9/14 Test  #9: core.Task B - SHA-256 from a file .............................   Passed    0.02 sec
+      Start 10: core.Task B - retry final after a short buffer
+10/14 Test #10: core.Task B - retry final after a short buffer ................   Passed    0.01 sec
+      Start 11: core.Task D - PKI self-test D-T1 to D-T4
+11/14 Test #11: core.Task D - PKI self-test D-T1 to D-T4 ......................   Passed    0.04 sec
+      Start 12: sha256
+12/14 Test #12: sha256 ........................................................   Passed    0.01 sec
+      Start 13: pki
+13/14 Test #13: pki ...........................................................   Passed    0.03 sec
+      Start 14: ctypes_digest
+14/14 Test #14: ctypes_digest .................................................   Passed    0.30 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Total Test time (real) =   0.53 sec
