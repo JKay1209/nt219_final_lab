@@ -1,6 +1,5 @@
 
 #!/usr/bin/env bash
-# build_linux.sh - Build + test Lab 3 (RSA) on Linux/Kaggle.
 #
 # Usage:
 #   bash scripts/ubuntu/build_linux.sh gcc
@@ -18,7 +17,7 @@
 
 set -Eeuo pipefail
 
-# Resolve Lab 3 directory
+# Resolve Lab 4 directory
 LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$LAB_DIR"
 
@@ -108,7 +107,7 @@ fi
 
 echo
 echo "================================================================================"
-echo "Building Lab 3 - RSA / OAEP / Hybrid / KEM"
+echo "Building Lab 4 - ECC Tool"
 echo "Compiler     : $COMPILER ($CXX)"
 echo "Build dir    : $BUILD_DIR"
 echo "OpenSSL root : $OPENSSL_ROOT_DIR"
@@ -143,7 +142,7 @@ echo "== 3/4 Test =="
 echo
 echo "== 4/4 Check executable =="
 
-EXE="$BUILD_DIR/rsa_tool"
+EXE="$BUILD_DIR/ecc_tool"
 
 if [[ ! -x "$EXE" ]]; then
     echo "[ERROR] Executable not found: $EXE"
@@ -154,6 +153,6 @@ fi
 
 echo
 echo "================================================================================"
-echo "SUCCESS! Lab 3 built successfully."
+echo "SUCCESS! Lab 4 built successfully."
 echo "Binary       : $LAB_DIR/$EXE"
 echo "================================================================================"

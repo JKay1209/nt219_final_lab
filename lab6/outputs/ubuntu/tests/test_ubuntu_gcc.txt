@@ -1,0 +1,65 @@
+Test project /home/jiakie/NT219/nt219_final_lab/lab6/build/ubuntu_gcc
+      Start  1: core.A0 S1 - Big arithmetic and byte conversion
+ 1/30 Test  #1: core.A0 S1 - Big arithmetic and byte conversion ...................................   Passed    0.01 sec
+      Start  2: core.A0 S2 and C1 - all multiples of G over F17
+ 2/30 Test  #2: core.A0 S2 and C1 - all multiples of G over F17 ...................................   Passed    0.01 sec
+      Start  3: core.A0 S3 - DER integer sizes and round trips
+ 3/30 Test  #3: core.A0 S3 - DER integer sizes and round trips ....................................   Passed    0.01 sec
+      Start  4: core.A0 S4 - SHA384 and SHAKE256 on abc
+ 4/30 Test  #4: core.A0 S4 - SHA384 and SHAKE256 on abc ...........................................   Passed    0.01 sec
+      Start  5: core.A0 S5 - polynomial ring and matrix times vector
+ 5/30 Test  #5: core.A0 S5 - polynomial ring and matrix times vector ..............................   Passed    0.01 sec
+      Start  6: core.A3 A4 A6 - OpenSSL signatures and cached keys
+ 6/30 Test  #6: core.A3 A4 A6 - OpenSSL signatures and cached keys ................................   Passed    2.64 sec
+      Start  7: core.A5 A6 - file and cached key speeds
+ 7/30 Test  #7: core.A5 A6 - file and cached key speeds ...........................................   Passed   37.22 sec
+      Start  8: core.A3 B1 B2 - RSA encoding and padding selection
+ 8/30 Test  #8: core.A3 B1 B2 - RSA encoding and padding selection ................................   Passed    0.39 sec
+      Start  9: core.B3 - PKCS1 and PSS interoperability in both directions
+ 9/30 Test  #9: core.B3 - PKCS1 and PSS interoperability in both directions .......................   Passed    0.97 sec
+      Start 10: core.B3 - generated key export and CRT timing
+10/30 Test #10: core.B3 - generated key export and CRT timing .....................................   Passed    7.76 sec
+      Start 11: core.B3 - PSS salt length 32 versus SHA384 digest length
+11/30 Test #11: core.B3 - PSS salt length 32 versus SHA384 digest length ..........................   Passed    0.28 sec
+      Start 12: core.C2 C5 - ECDSA self-test and RFC 6979 P-384 vector
+12/30 Test #12: core.C2 C5 - ECDSA self-test and RFC 6979 P-384 vector ............................   Passed    0.59 sec
+      Start 13: core.C3 - three X25519 public keys match Wei25519
+13/30 Test #13: core.C3 - three X25519 public keys match Wei25519 .................................   Passed    0.06 sec
+      Start 14: core.C4 C5 - Wei25519 and P-384 interoperability and public point validation
+14/30 Test #14: core.C4 C5 - Wei25519 and P-384 interoperability and public point validation ......   Passed    0.69 sec
+      Start 15: core.C6 - certificate signature covers the exact TBSCertificate bytes
+15/30 Test #15: core.C6 - certificate signature covers the exact TBSCertificate bytes .............   Passed    0.27 sec
+      Start 16: core.D1 D5 - NTT products and ML-DSA self-tests with altered inputs
+16/30 Test #16: core.D1 D5 - NTT products and ML-DSA self-tests with altered inputs ...............   Passed    0.05 sec
+      Start 17: core.D2 D4 D5 D6 - ML-DSA public and secret encodings and interoperability
+17/30 Test #17: core.D2 D4 D5 D6 - ML-DSA public and secret encodings and interoperability ........   Passed    0.06 sec
+      Start 18: core.A6 D5 - ML-DSA binds the NT219_Lab_06 context
+18/30 Test #18: core.A6 D5 - ML-DSA binds the NT219_Lab_06 context ................................   Passed    0.02 sec
+      Start 19: core.D3 D5 - distribution of tries for 1000 verified ML-DSA-65 signatures
+19/30 Test #19: core.D3 D5 - distribution of tries for 1000 verified ML-DSA-65 signatures .........   Passed    4.37 sec
+      Start 20: core.E1 - RFC 6979 reproduces a signature only for the same input
+20/30 Test #20: core.E1 - RFC 6979 reproduces a signature only for the same input .................   Passed    0.55 sec
+      Start 21: core.E2 - CRT result matches direct signing and public verification
+21/30 Test #21: core.E2 - CRT result matches direct signing and public verification ...............   Passed    0.27 sec
+      Start 22: core.E3 - strict PKCS1 verification rejects noncanonical lengths and wrong data
+22/30 Test #22: core.E3 - strict PKCS1 verification rejects noncanonical lengths and wrong data ...   Passed    0.50 sec
+      Start 23: core.E4 - published ML-DSA responses satisfy the norm bound
+23/30 Test #23: core.E4 - published ML-DSA responses satisfy the norm bound .......................   Passed    0.02 sec
+      Start 24: taskA_numdemo
+24/30 Test #24: taskA_numdemo .....................................................................   Passed    0.01 sec
+      Start 25: taskB_selftest
+25/30 Test #25: taskB_selftest ....................................................................   Passed    1.04 sec
+      Start 26: taskC_selftest
+26/30 Test #26: taskC_selftest ....................................................................   Passed    0.59 sec
+      Start 27: taskD_selftest_44
+27/30 Test #27: taskD_selftest_44 .................................................................   Passed    0.02 sec
+      Start 28: taskD_selftest_65
+28/30 Test #28: taskD_selftest_65 .................................................................   Passed    0.02 sec
+      Start 29: taskD_selftest_87
+29/30 Test #29: taskD_selftest_87 .................................................................   Passed    0.02 sec
+      Start 30: taskD_histogram
+30/30 Test #30: taskD_histogram ...................................................................   Passed    4.39 sec
+
+100% tests passed, 0 tests failed out of 30
+
+Total Test time (real) =  62.86 sec

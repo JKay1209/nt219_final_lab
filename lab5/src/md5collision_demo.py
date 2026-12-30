@@ -1,4 +1,5 @@
 import hashlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -16,10 +17,18 @@ HASHCLASH_BIN = (
 def _find_hashclash_bin() -> Path:
     if HASHCLASH_BIN.is_file():
         return HASHCLASH_BIN
+    
+    # Hoặc: exe_name = "md5_fastcoll.exe" if sys.platform.startswith("win") else "md5_fastcoll"
+    exe_name = "md5_fastcoll.exe" if os.name == "nt" else "md5_fastcoll"
+
     for parent in Path(__file__).resolve().parents:
-        candidate = parent / "libs" / "hashclash" / "bin" / "md5_fastcoll.exe"
-        if candidate.is_file():
-            return candidate
+        for candidate in (
+            parent / "libs" / "hashclash" / "bin" / exe_name,
+            parent / "libs" / "hashclash" / exe_name,
+        ):
+            if candidate.is_file():
+                return candidate
+
     return HASHCLASH_BIN
 
 

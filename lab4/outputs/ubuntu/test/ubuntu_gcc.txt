@@ -1,0 +1,53 @@
+Test project /home/jiakie/NT219/nt219_final_lab/lab4/build/ubuntu_gcc
+      Start  1: Task A: curve loads and the generator is on the curve
+ 1/24 Test  #1: Task A: curve loads and the generator is on the curve ...............................   Passed    0.01 sec
+      Start  2: Task A: 2G = G+G and (n-1)G = -G (A-T1, A-T2)
+ 2/24 Test  #2: Task A: 2G = G+G and (n-1)G = -G (A-T1, A-T2) .......................................   Passed    0.03 sec
+      Start  3: Task A: SEC 1 encode/decode round trip (A-T7)
+ 3/24 Test  #3: Task A: SEC 1 encode/decode round trip (A-T7) .......................................   Passed    0.01 sec
+      Start  4: Task A: off-curve / wrong-length points rejected (A-T6, A-T8)
+ 4/24 Test  #4: Task A: off-curve / wrong-length points rejected (A-T6, A-T8) .......................   Passed    0.01 sec
+      Start  5: Task A: full self-test (A-T1..A-T9, all three curves)
+ 5/24 Test  #5: Task A: full self-test (A-T1..A-T9, all three curves) ...............................   Passed    1.88 sec
+      Start  6: Task B: generate, save, reload and pairwise-check all nine algorithms
+ 6/24 Test  #6: Task B: generate, save, reload and pairwise-check all nine algorithms ...............   Passed    2.48 sec
+      Start  7: Task B: pub-import rejects off-curve points, identity and low-order X25519 (B-T6)
+ 7/24 Test  #7: Task B: pub-import rejects off-curve points, identity and low-order X25519 (B-T6) ...   Passed    0.01 sec
+      Start  8: Task B: full self-test (B-T1..B-T7, nine algorithms)
+ 8/24 Test  #8: Task B: full self-test (B-T1..B-T7, nine algorithms) ................................   Passed    7.72 sec
+      Start  9: Task C: ECDH by hand matches EVP_PKEY_derive (C-F1)
+ 9/24 Test  #9: Task C: ECDH by hand matches EVP_PKEY_derive (C-F1) .................................   Passed    0.05 sec
+      Start 10: Task C: X25519 ladder matches RFC 7748 vectors and EVP (C-F2)
+10/24 Test #10: Task C: X25519 ladder matches RFC 7748 vectors and EVP (C-F2) .......................   Passed    0.08 sec
+      Start 11: Task C: ECIES round trip (both modes) and tamper detection
+11/24 Test #11: Task C: ECIES round trip (both modes) and tamper detection ..........................   Passed    0.02 sec
+      Start 12: Task C: full self-test (C-T1..C-T9)
+12/24 Test #12: Task C: full self-test (C-T1..C-T9) .................................................   Passed    0.71 sec
+      Start 13: Task D: rsa-sig-demo (textbook forgeries, PKCS#1 v1.5 and PSS cross-checks)
+13/24 Test #13: Task D: rsa-sig-demo (textbook forgeries, PKCS#1 v1.5 and PSS cross-checks) .........   Passed    0.25 sec
+      Start 14: Task D: sign/verify RSA through the L3SG container; tampered file is INVALID
+14/24 Test #14: Task D: sign/verify RSA through the L3SG container; tampered file is INVALID ........   Passed    0.13 sec
+      Start 15: Task D: full self-test (D-T1..D-T7)
+15/24 Test #15: Task D: full self-test (D-T1..D-T7) .................................................   Passed    0.85 sec
+      Start 16: Task E: ecdsa-demo cross-checks hand-written vs EVP, RFC 6979 on P-256
+16/24 Test #16: Task E: ecdsa-demo cross-checks hand-written vs EVP, RFC 6979 on P-256 ..............   Passed    0.15 sec
+      Start 17: Task E: low-s by default; --strict rejects a malleated (r, n-s) signature
+17/24 Test #17: Task E: low-s by default; --strict rejects a malleated (r, n-s) signature ...........   Passed    0.01 sec
+      Start 18: Task E: nonce-reuse key recovery (E-F4/E-F5)
+18/24 Test #18: Task E: nonce-reuse key recovery (E-F4/E-F5) ........................................   Passed    0.07 sec
+      Start 19: Task E: full self-test (E-T1..E-T8)
+19/24 Test #19: Task E: full self-test (E-T1..E-T8) .................................................   Passed    0.33 sec
+      Start 20: Task F: hand-written Ed25519 matches RFC 8032 vectors and OpenSSL
+20/24 Test #20: Task F: hand-written Ed25519 matches RFC 8032 vectors and OpenSSL ...................   Passed    0.68 sec
+      Start 21: Task F: Ed25519/Ed448 sign-verify via L3SG, deterministic signatures
+21/24 Test #21: Task F: Ed25519/Ed448 sign-verify via L3SG, deterministic signatures ................   Passed    0.02 sec
+      Start 22: Task F: sig-bench runs and every produced signature verifies
+22/24 Test #22: Task F: sig-bench runs and every produced signature verifies ........................   Passed    5.19 sec
+      Start 23: Task F: full self-test (F-T1..F-T6)
+23/24 Test #23: Task F: full self-test (F-T1..F-T6) .................................................   Passed    5.93 sec
+      Start 24: unit_tests
+24/24 Test #24: unit_tests ..........................................................................   Passed   28.35 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Total Test time (real) =  54.96 sec
