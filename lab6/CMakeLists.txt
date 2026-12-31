@@ -169,6 +169,10 @@ if(BUILD_TESTS AND BUILD_TESTING)
     # Catch2 supplies main(). Compile the lab sources with their C API.
     add_executable(test_core tests/test.cpp ${NT_SRC} ${app_manifest})
     target_compile_definitions(test_core PRIVATE NT_BUILD_DLL)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        # Catch2 uses __LINE__ instead of the __COUNTER__ extension under -Wpedantic.
+        target_compile_definitions(test_core PRIVATE CATCH_CONFIG_NO_COUNTER)
+    endif()
     target_link_libraries(test_core PRIVATE sig_core signature_modes Catch2::Catch2WithMain)
 
     include(Catch)

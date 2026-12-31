@@ -334,7 +334,12 @@ int main(int argc, char **argv) {
         return runBenchmark(argc, argv);
     } catch (const exception &e) {
         cerr << "[ERROR] " << e.what() << '\n';
-        ERR_print_errors_fp(stderr);
+        // Keep stderr in this executable's C runtime on Windows.
+        while (unsigned long code = ERR_get_error()) {
+            char text[256];
+            ERR_error_string_n(code, text, sizeof text);
+            cerr << text << '\n';
+        }
         return 1;
     }
 }
