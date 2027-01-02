@@ -233,6 +233,7 @@ static Args parseArgs(int argc, char** argv) {
         string t = argv[i];
         if (t.rfind("--", 0) != 0) { a.pos.push_back(t); continue; }   // "-3" hay "" la tham so vi tri, se bi tu choi khi parse
         string k = t.substr(2);
+        if (a.has(k) || a.flag(k)) throw Error("duplicate option --" + k);
         if (BOOL_FLAGS.count(k)) { a.flags.insert(k); continue; }
         if (i + 1 >= argc) throw Error("option --" + k + " requires a value");
         a.kv[k] = argv[++i];
@@ -252,6 +253,7 @@ Task A (BIGNUM, so thap phan khong dau)
 Task B (khoa RSA)
    rsa-params --bits 128..1024    (Educational)
    keygen --bits 2048|3072|4096 [--out-dir D]
+   keygen --bits 3072|4096 --pub public.pem --priv private.pem
    key-convert --type public|private --in F --out F --outform PEM|DER
    key-info --pub F
    key-check --priv F --pub F
@@ -263,8 +265,10 @@ Task B (khoa RSA)
    oaep-demo [--pub F --priv F]           (random genkey 3072 bit)
 
  Task D (RSA-OAEP + AES-256-GCM)
-   encrypt --pub F --in F --out F 
-   decrypt --priv F --in F --out F 
+   encrypt --pub F --in F --out F [--label TEXT] [--format raw|hex|base64]
+   decrypt --priv F --in F --out F [--label TEXT] [--format raw|hex|base64]
+   l2pk-encrypt --pub F --in F --out F
+   l2pk-decrypt --priv F --in F --out F
    hybrid-selftest                        (D-T1..D-T10)
 
  Task E (RSASVE KEM + HKDF + AES-256-GCM)
@@ -272,7 +276,7 @@ Task B (khoa RSA)
    kem-decrypt --priv F --in F --out F
    kem-selftest                           (E-T1..E-T9)
 
-   bench --runs N [--quick] [--out F.csv]  RSA keygen/OAEP (3072 vs 4096) + hybrid throughput (1KiB/1MiB/100MiB)\n"
+   bench --runs N [--quick] [--out F.csv]  RSA-OAEP and L2PK (1KiB/1MiB/10MiB/100MiB)
 
 Exit code: 0 ok, 1 usage/input, 2 I/O, 3 malformed data, 4 crypto failure, 5 internal
 Ket qua ra stdout, thong bao loi ra stderr.
@@ -353,15 +357,26 @@ static int cmdRsaParams(const Args& a) {
     return fromBool(taskB::rsaParams((int)bits), ST_CRYPTO);
 }
 
+static void checkOptions(const Args& a, const set<string>& allowed) {
+    if (!a.flags.empty() || !a.pos.empty()) throw Error("unexpected argument");
+    for (const auto& item : a.kv)
+        if (!allowed.count(item.first)) throw Error("unexpected option --" + item.first);
+}
+
 static int cmdKeygen(const Args& a) {
-    int bits = (int)toSize(a.get("bits", "3072"), "--bits");
+    size_t bits = toSize(a.get("bits", "3072"), "--bits");
+    if (a.has("pub") || a.has("priv")) {
+        checkOptions(a, {"bits", "pub", "priv"});
+        if (bits != 3072 && bits != 4096) throw Error("expected RSA-3072 or RSA-4096");
+        return taskD::keygen(static_cast<int>(bits), a.need("pub"), a.need("priv"));
+    }
     if (bits != 2048 && bits != 3072 && bits != 4096) throw Error("--bits must be 2048, 3072 or 4096");
     string dir = a.get("out-dir", ".");
     if (!a.flag("force"))
         for (const char* f : {"private.pem", "private.der", "public.pem", "public.der"})
             if (fileExists((filesystem::path(dir) / f).string()))
                 throw Error("refusing to overwrite " + (filesystem::path(dir) / f).string() + " (use --force)", ST_IO);
-    if (!taskB::genKeyFiles(dir, bits)) return ST_INTERNAL;
+    if (!taskB::genKeyFiles(dir, static_cast<int>(bits))) return ST_INTERNAL;
     error_code ec;                                              // private key: 0600 (POSIX)
     for (const char* f : {"private.pem", "private.der"})
         filesystem::permissions(filesystem::path(dir) / f,
@@ -610,8 +625,15 @@ int main(int argc, char** argv) {
         if (c == "i2osp") return cmdI2osp(a);
         if (c == "raw-rsa") return cmdRawRsa(a);
         if (c == "oaep-demo") return cmdOaepDemo(a);
-        if (c == "encrypt") return cmdHybrid(a, true);
-        if (c == "decrypt") return cmdHybrid(a, false);
+        if (c == "encrypt" || c == "decrypt") {
+            bool enc = c == "encrypt";
+            string key = enc ? "pub" : "priv";
+            checkOptions(a, {key, "in", "out", "label", "format"});
+            return taskD::processEnvelope(enc, a.need(key), a.need("in"), a.need("out"),
+                                          a.get("label"), a.get("format", "raw"));
+        }
+        if (c == "l2pk-encrypt") return cmdHybrid(a, true);
+        if (c == "l2pk-decrypt") return cmdHybrid(a, false);
         if (c == "hybrid-selftest") { taskD::runSelfTest(); return ST_OK; }
         if (c == "kem-encrypt") return cmdKem(a, true);
         if (c == "kem-decrypt") return cmdKem(a, false);
@@ -628,4 +650,4 @@ int main(int argc, char** argv) {
         return ST_USAGE;
     }
 }
-#endif 
+#endif

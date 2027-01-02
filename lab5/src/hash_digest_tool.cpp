@@ -180,16 +180,6 @@ static int cmdHash(const string& alg, bool file, const string& input, size_t len
     return rc;
 }
 
-static int cmdBench(const string& alg, size_t xofLen, size_t runs) {
-    Bytes out;
-    Stats s;
-    if (!taskA::benchmark(alg, xofLen, runs, s, out)) return ST_INTERNAL;
-    printf("%-11s %8.1f MiB/s (mean)  median %.1f  sd %.1f  ci95 %.1f  runs %zu  ",
-           alg.c_str(), s.mean, s.median, s.sd, s.ci95, runs);
-    cout << toHex(out) << endl;
-    return ST_OK;
-}
-
 // A.4: flip one input bit, count the flipped output bits
 static int cmdAvalanche(const string& alg, size_t xofLen, const string& text) {
     Bytes h1, h2;
@@ -219,7 +209,20 @@ static void printRow(const taskA::BenchRow& row) {
     fflush(stdout);
 }
 
-static int cmdFileBench(size_t runs, bool quick, const string& output) {
+static int cmdBench(const string& alg, size_t xofLen, size_t runs,
+                    bool quick = false, const string& output = "") {
+    // ALG --bench and the menu use one 64 MiB buffer.
+    if (!alg.empty()) {
+        Bytes out;
+        Stats s;
+        if (!taskA::benchmark(alg, xofLen, runs, s, out)) return ST_INTERNAL;
+        printf("%-11s %8.1f MiB/s (mean)  median %.1f  sd %.1f  ci95 %.1f  runs %zu  ",
+               alg.c_str(), s.mean, s.median, s.sd, s.ci95, runs);
+        cout << toHex(out) << endl;
+        return ST_OK;
+    }
+
+    // bench runs all file sizes and algorithms selected by the core.
     cout << "operation       algorithm   size         MB/s(mean +- CI95)      latency us/op (mean)      runs\n";
     string error;
     const int rc = taskA::fileBenchmark(runs, quick, output, error, printRow);
@@ -423,7 +426,7 @@ int main(int argc, char** argv) {
                     cerr << "ERROR: --runs must be 2..1000\n";
                     return ST_USAGE;
                 }
-                return cmdFileBench(runs, a.has("quick"), a.get("out"));
+                return cmdBench("", 0, runs, a.has("quick"), a.get("out"));
             }
             return runPki(a);
         }

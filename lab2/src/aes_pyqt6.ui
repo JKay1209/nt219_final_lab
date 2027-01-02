@@ -238,7 +238,7 @@
            </font>
           </property>
           <property name="text">
-           <string>🔒 Encrypt</string>
+           <string>Encrypt</string>
           </property>
          </widget>
         </item>
@@ -290,7 +290,7 @@
         <item>
          <widget class="QPushButton" name="btn_save_ct">
           <property name="text">
-           <string>💾 Lưu Ciphertext ra File (Binary)</string>
+           <string>Lưu Ciphertext ra File (Binary)</string>
           </property>
          </widget>
         </item>
@@ -386,7 +386,7 @@
            </font>
           </property>
           <property name="text">
-           <string>🔓 Decrypt</string>
+           <string>Decrypt</string>
           </property>
          </widget>
         </item>
@@ -431,7 +431,7 @@
         <item>
          <widget class="QPushButton" name="btn_save_pt">
           <property name="text">
-           <string>💾 Lưu Plaintext ra File (Binary)</string>
+           <string>Lưu Plaintext ra File (Binary)</string>
           </property>
          </widget>
         </item>

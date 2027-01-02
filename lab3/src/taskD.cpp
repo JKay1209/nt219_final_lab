@@ -22,6 +22,8 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <ctime>
+#include <sstream>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -30,6 +32,7 @@
 #include <string_view>
 #include <vector>
 
+#include "taskB.hpp"
 #include "taskD.hpp"
 
 using namespace std;
@@ -100,7 +103,7 @@ bool taskD::genKeyFiles(int bits, const string& dir, bool quiet) {
 
 // ================= RSA-OAEP (SHA-256, MGF1-SHA-256) =================
 // enc = true: encrypt with public key, false: decrypt with private key
-bool taskD::oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out) {
+bool taskD::oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out, const string& label) {
     out.clear();
     PCtx c(EVP_PKEY_CTX_new_from_pkey(nullptr, key, nullptr), EVP_PKEY_CTX_free);
     size_t len = 0;
@@ -111,6 +114,16 @@ bool taskD::oaep(bool enc, EVP_PKEY* key, const Bytes& in, Bytes& out) {
         EVP_PKEY_CTX_set_rsa_mgf1_md(G(c), EVP_sha256()) <= 0) {
         ERR_clear_error();
         return false;
+    }
+    if (!label.empty()) {
+        if (label.size() > INT_MAX) return false;
+        // set0 transfers ownership to the context only on success.
+        void* copy = OPENSSL_memdup(label.data(), label.size());
+        if (!copy || EVP_PKEY_CTX_set0_rsa_oaep_label(G(c), copy, static_cast<int>(label.size())) <= 0) {
+            OPENSSL_free(copy);
+            ERR_clear_error();
+            return false;
+        }
     }
     auto op = enc ? EVP_PKEY_encrypt : EVP_PKEY_decrypt;
     if (op(G(c), nullptr, &len, in.data(), in.size()) <= 0) {
@@ -164,6 +177,185 @@ int taskD::gcm(bool enc, const Bytes& K, const unsigned char* nonce, const Bytes
     }
     if (enc && EVP_CIPHER_CTX_ctrl(G(c), EVP_CTRL_AEAD_GET_TAG, static_cast<int>(TAG_LEN), tag) != 1)
         return ST_INTERNAL;
+    return ST_OK;
+}
+
+// Automatic RSA-OAEP / JSON envelope
+// Write inside a private directory beside the destination. A hard link
+// publishes the finished file only if the destination does not exist.
+static bool saveNew(const string& path, const Bytes& data, EVP_PKEY* key = nullptr,
+                    bool priv = false, bool pem = false) {
+    Bytes id = randBytes(16);
+    if (id.empty()) return false;
+    filesystem::path dir = filesystem::path(path).parent_path() / (".rsa-" + toHex(id));
+    error_code ec;
+    if (!filesystem::create_directory(dir, ec)) return false;
+    filesystem::permissions(dir, filesystem::perms::owner_all, ec);
+    string tmp = (dir / "data").string();
+    bool ok = !ec && (key ? saveKey(tmp, key, priv, pem) : writeFile(tmp, data));
+    if (ok) {
+        filesystem::permissions(tmp, filesystem::perms::owner_read | filesystem::perms::owner_write, ec);
+        if (!ec) filesystem::create_hard_link(tmp, path, ec);
+        ok = !ec;
+    }
+    removeFile(tmp);
+    filesystem::remove(dir, ec);
+    return ok;
+}
+
+int taskD::keygen(int bits, const string& pub, const string& priv) {
+    if (filesystem::path(pub).extension() != ".pem" || filesystem::path(priv).extension() != ".pem") {
+        cerr << "Expected two .pem output paths\n";
+        return ST_USAGE;
+    }
+    vector<string> paths = {pub, filesystem::path(pub).replace_extension(".der").string(),
+                            priv, filesystem::path(priv).replace_extension(".der").string(),
+                            filesystem::path(pub).replace_extension(".json").string()};
+    for (const auto& p : paths)
+        if (fileExists(p)) { cerr << "Output exists\n"; return ST_IO; }
+
+    Key key = taskB::genKey(bits);
+    if (!key) { cerr << "Key generation failed\n"; return ST_INTERNAL; }
+    time_t now = time(nullptr);
+    char date[32];
+    tm* utc = gmtime(&now);
+    if (!utc || !strftime(date, sizeof(date), "%Y-%m-%dT%H:%M:%SZ", utc)) return ST_INTERNAL;
+    string meta = "{\"creation_time\":\"" + string(date) + "\",\"modulus_bits\":" +
+                  to_string(bits) + ",\"hash\":\"SHA-256\"}\n";
+    for (size_t i = 0; i < paths.size(); ++i) {
+        bool ok = i == 4 ? saveNew(paths[i], Bytes(meta.begin(), meta.end()))
+                         : saveNew(paths[i], {}, G(key), i >= 2, i % 2 == 0);
+        if (!ok) {
+            for (size_t j = 0; j < i; ++j) removeFile(paths[j]);
+            cerr << "Cannot create key files\n";
+            return ST_IO;
+        }
+    }
+    cout << "RSA-" << bits << " PEM, DER and metadata saved\n";
+    return ST_OK;
+}
+
+static string base64(const Bytes& b) {
+    string s(4 * ((b.size() + 2) / 3) + 1, '\0');
+    int n = EVP_EncodeBlock(reinterpret_cast<unsigned char*>(s.data()), b.data(), static_cast<int>(b.size()));
+    s.resize(n);
+    return s;
+}
+
+static bool unbase64(const string& s, Bytes& b) {
+    if (s.empty() || s.size() % 4 || s.size() > INT_MAX) return false;
+    b.resize(s.size() / 4 * 3);
+    int n = EVP_DecodeBlock(b.data(), reinterpret_cast<const unsigned char*>(s.data()), static_cast<int>(s.size()));
+    if (n <= 0) return false;
+    if (s.back() == '=') --n;
+    if (s[s.size()-2] == '=') --n;
+    if (n < 0) return false;
+    b.resize(n);
+    return base64(b) == s;
+}
+
+// Wire format: canonical JSON, one LF, binary ciphertext.
+// Authenticate the exact JSON prefix before the tag field.
+static string prefix(int bits) {
+    return "{\"mode\":\"RSA-OAEP-AES-GCM\",\"rsa_modulus\":" + to_string(bits) +
+           ",\"hash\":\"SHA-256\",\"wrapped_key\":\"";
+}
+
+static bool field(const string& line, size_t& pos, const string& start, size_t len, Bytes& value) {
+    if (line.compare(pos, start.size(), start) != 0) return false;
+    pos += start.size();
+    size_t end = line.find('"', pos);
+    if (end == string::npos || !unbase64(line.substr(pos, end-pos), value) || value.size() != len)
+        return false;
+    pos = end + 1;
+    return true;
+}
+
+static bool hybrid(bool enc, EVP_PKEY* key, const string& label, const Bytes& in, Bytes& out) {
+    int bits = EVP_PKEY_get_bits(key);
+    Bytes secret, wrapped, iv, tag(taskD::TAG_LEN);
+    Wipe wipe{secret};
+    string aad;
+    size_t offset = 0;
+    if (enc) {
+        secret = randBytes(taskD::KEY_LEN);
+        iv = randBytes(taskD::NONCE_LEN);
+        if (secret.empty() || iv.empty() || !taskD::oaep(true, key, secret, wrapped, label)) return false;
+        aad = prefix(bits) + base64(wrapped) + "\",\"iv\":\"" + base64(iv) + "\"";
+    } else {
+        auto limit = in.begin() + min<size_t>(in.size(), 2048);
+        auto lf = find(in.begin(), limit, '\n');
+        if (lf == limit) return false;
+        string line(in.begin(), lf);
+        offset = line.size() + 1;
+        size_t pos = 0;
+        if (!field(line, pos, prefix(bits), taskD::modulusBytes(key), wrapped) ||
+            !field(line, pos, ",\"iv\":\"", taskD::NONCE_LEN, iv)) return false;
+        aad = line.substr(0, pos);
+        if (!field(line, pos, ",\"tag\":\"", taskD::TAG_LEN, tag) || line.substr(pos) != "}" ||
+            !taskD::oaep(false, key, wrapped, secret, label) || secret.size() != taskD::KEY_LEN)
+            return false;
+    }
+    size_t n = in.size() - offset;
+    if (n > taskD::MAX_CT_LEN || n <= taskD::modulusBytes(key) - 66) return false;
+    istringstream src(string(in.begin() + offset, in.end()));
+    ostringstream dst;
+    if (taskD::gcm(enc, secret, iv.data(), Bytes(aad.begin(), aad.end()), src, n, dst, tag.data()) != ST_OK
+        || !dst) return false;
+    if (enc) {
+        string header = aad + ",\"tag\":\"" + base64(tag) + "\"}\n";
+        out.assign(header.begin(), header.end());
+    }
+    string payload = dst.str();
+    out.insert(out.end(), payload.begin(), payload.end());
+    return true;
+}
+
+int taskD::processEnvelope(bool enc, const string& path, const string& input, const string& output,
+                      const string& label, const string& format) {
+    if (format != "raw" && format != "hex" && format != "base64") {
+        cerr << "Expected raw, hex or base64\n";
+        return ST_USAGE;
+    }
+    if (fileExists(output)) { cerr << "Output exists\n"; return ST_IO; }
+    error_code ec;
+    if (filesystem::file_size(path, ec) > (1u << 20) || ec) {
+        cerr << "Invalid key file\n";
+        return ST_FORMAT;
+    }
+    Key key = loadKey(path, !enc);
+    int bits = key ? EVP_PKEY_get_bits(G(key)) : 0;
+    if (bits != 3072 && bits != 4096) { cerr << "Expected RSA-3072 or RSA-4096\n"; return ST_FORMAT; }
+    size_t k = taskD::modulusBytes(G(key));
+    uint64_t maxSize = taskD::MAX_CT_LEN + 2048;
+    uint64_t bound = enc ? taskD::MAX_CT_LEN : (format == "raw" ? maxSize : 2*maxSize);
+    auto len = filesystem::file_size(input, ec);
+    if (ec || len > bound) { cerr << "Invalid input file or size\n"; return ST_IO; }
+    Bytes in(static_cast<size_t>(len)), out;
+    Wipe w1{in}, w2{out};
+    ifstream f(input, ios::binary);
+    if (!f || (len && !f.read(reinterpret_cast<char*>(in.data()), static_cast<streamsize>(len))) ||
+        f.peek() != EOF || f.bad()) { cerr << "Input read failed\n"; return ST_IO; }
+    if (!enc && format != "raw") {
+        string s(in.begin(), in.end());
+        bool ok = format == "hex" ? fromHex(s, in, maxSize) : unbase64(s, in);
+        if (!ok || in.size() > maxSize) { cerr << "Invalid encoding\n"; return ST_FORMAT; }
+    }
+    bool direct = enc ? in.size() <= k - 66 : in.size() == k;
+    bool ok = direct ? taskD::oaep(enc, G(key), in, out, label)
+                     : hybrid(enc, G(key), label, in, out);
+    if (!ok) {
+        ERR_clear_error();
+        cerr << (enc ? "Encryption failed\n" : "Decryption failed\n");
+        return ST_CRYPTO;
+    }
+    if (enc && format != "raw") {
+        string s = format == "hex" ? toHex(out) : base64(out);
+        out.assign(s.begin(), s.end());
+    }
+    if (!saveNew(output, out)) { cerr << "Cannot create output\n"; return ST_IO; }
+    cout << (enc ? "Encrypted" : "Decrypted") << (direct ? " RSA-OAEP" : " RSA-OAEP-AES-GCM")
+         << " RSA-" << bits << " " << format << "\n";
     return ST_OK;
 }
 

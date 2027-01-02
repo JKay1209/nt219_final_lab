@@ -50,35 +50,6 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../cmake")
 # Find Dependencies
 # =============================================================================
 find_package(CryptoPP REQUIRED)
-
-# OpenSSL is built separately per compiler: <base>/{msvc,clang,gcc}
-# -DOPENSSL_ROOT_DIR=... (from the build script) takes priority; otherwise use
-# the default folder of the compiler currently in use.
-if(NOT OPENSSL_ROOT_DIR)
-    if(WIN32)
-        set(_ossl_base "D:/UIT/NT219_MMH/libs/openssl-4.0.2")
-    else()
-        set(_ossl_base "$ENV{HOME}/NT219/libs/openssl")
-    endif()
-
-    if(MSVC)
-        set(_ossl_dir "${_ossl_base}/msvc")
-    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        set(_ossl_dir "${_ossl_base}/clang")
-    else()
-        set(_ossl_dir "${_ossl_base}/gcc")
-    endif()
-
-    set(OPENSSL_ROOT_DIR "${_ossl_dir}" CACHE PATH "OpenSSL root dir (per compiler)")
-endif()
-
-if(NOT IS_DIRECTORY "${OPENSSL_ROOT_DIR}")
-    message(FATAL_ERROR "OpenSSL (${COMPILER_NAME}) not found at: ${OPENSSL_ROOT_DIR}\n"
-                        "Pass -DOPENSSL_ROOT_DIR=<path to the ${COMPILER_NAME} build>")
-endif()
-message(STATUS "OpenSSL root (${COMPILER_NAME}): ${OPENSSL_ROOT_DIR}")
-
-find_package(OpenSSL REQUIRED)
 find_package(Threads REQUIRED)
 
 # =============================================================================
@@ -100,8 +71,6 @@ set(NT_INC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 add_library(nt_deps INTERFACE)
 target_link_libraries(nt_deps INTERFACE
     CryptoPP::CryptoPP
-    OpenSSL::Crypto
-    OpenSSL::SSL
     Threads::Threads
 )
 

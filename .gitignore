@@ -2,4 +2,6 @@
 GUIDE*
 build/
 docs/
+payloads/
 keys/
+__pycache__/

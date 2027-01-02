@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 # build_ubuntu.sh - Build + test Lab 5 (Hash) on Linux/Kaggle.
 #
